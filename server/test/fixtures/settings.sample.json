@@ -1,0 +1,20 @@
+{
+  "permissions": {
+    "allow": ["Bash(npm test:*)", "Bash(git status)", "Bash(git diff:*)", "Read(./docs/**)", "WebFetch(domain:example.com)"],
+    "deny": ["Bash(rm -rf:*)", "Bash(sudo:*)", "Read(./.env)", "Read(./secrets/**)"],
+    "defaultMode": "acceptEdits"
+  },
+  "model": "sonnet",
+  "enabledPlugins": {
+    "example-formatter@example-marketplace": true,
+    "example-linter@example-marketplace": false,
+    "example-notes@example-marketplace": true
+  },
+  "effortLevel": "high",
+  "theme": "light",
+  "autoMode": {
+    "soft_deny": ["$defaults", "Bash(git push --force:*)"],
+    "environment": ["### Team", "**Repository**: example/app"]
+  },
+  "skipDangerousModePermissionPrompt": false
+}

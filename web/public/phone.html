@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f6cbd">
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+<link rel="icon" href="/favicon.svg">
+<title>CodeWorks Phone</title>
+<style>
+  :root { --bg: #f3f5f9; --card: #fff; --fg: #0f172a; --muted: #64748b; --line: #dbe2ea; --brand: #2563eb; --ok: #16a34a; --err: #dc2626; color-scheme: light dark; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #111318; --card: #1c1f26; --fg: #e5e7eb; --muted: #94a3b8; --line: #2d333d; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 17px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--fg); padding: 16px 16px calc(24px + env(safe-area-inset-bottom)); }
+  header { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  header b { font-size: 20px; } header span { color: var(--muted); font-size: 14px; }
+  .logo { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; color: #fff; font-weight: 800; background: linear-gradient(135deg,#f97316,#db2777 55%,#4f46e5); }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 14px; }
+  h2 { font-size: 15px; margin: 0 0 10px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  .sess { display: flex; align-items: center; gap: 10px; padding: 12px; border: 2px solid var(--line); border-radius: 12px; margin-bottom: 8px; cursor: pointer; }
+  .sess.on { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 10%, transparent); }
+  .sess small { display: block; color: var(--muted); font-size: 13px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+  .shots img { width: 100%; aspect-ratio: 9/16; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
+  .shots .filechip { grid-column: 1 / -1; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); overflow-wrap: anywhere; font-size: 14px; }
+  button, .pick { font: inherit; border: 0; border-radius: 12px; padding: 14px; width: 100%; font-weight: 600; cursor: pointer; display: block; text-align: center; }
+  .pick { background: color-mix(in srgb, var(--brand) 12%, transparent); color: var(--brand); }
+  .primary { background: linear-gradient(135deg,#f97316,#db2777); color: #fff; margin-top: 10px; }
+  .secondary { background: transparent; border: 1px solid var(--line); color: var(--fg); margin-top: 8px; }
+  button:disabled { opacity: .5; }
+  textarea, input[type=password] { width: 100%; font: inherit; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+  .msg { padding: 12px; border-radius: 10px; margin-bottom: 14px; display: none; }
+  .msg.ok { display: block; background: color-mix(in srgb, var(--ok) 15%, transparent); }
+  .msg.err { display: block; background: color-mix(in srgb, var(--err) 15%, transparent); }
+  .muted { color: var(--muted); font-size: 14px; }
+  input[type=file] { display: none; }
+</style>
+</head>
+<body>
+<header><div class="logo">&lt;/&gt;</div><div><b>CodeWorks</b><br><span>Send files to Claude</span></div></header>
+<div id="msg" class="msg"></div>
+
+<section id="login" hidden>
+  <h2>Sign in</h2>
+  <p id="waiting" class="muted" hidden></p>
+  <form id="loginForm"><input type="password" id="pw" placeholder="CodeWorks password" aria-label="Password" autocomplete="current-password"><button class="primary" id="signIn" type="submit">Sign in</button></form>
+</section>
+
+<div id="main" hidden>
+  <section>
+    <h2>1 · Which session</h2>
+    <div id="sessions"><p class="muted">Loading…</p></div>
+  </section>
+  <section>
+    <h2>2 · Files</h2>
+    <div class="shots" id="shots"></div>
+    <label class="pick" for="file">📎 Pick files, screenshots or take a photo</label>
+    <input type="file" id="file" multiple>
+    <p class="muted">Tip: on Android, Share any file (screenshot, PDF, recording…) and pick CodeWorks.</p>
+  </section>
+  <section>
+    <h2>3 · Note for Claude (optional)</h2>
+    <textarea id="note" rows="3" placeholder="e.g. The login button overlaps the logo on my phone"></textarea>
+    <button class="primary" id="sendNow" disabled>Send to Claude now</button>
+    <button class="secondary" id="addOnly" disabled>Just add it (I'll send from the PC)</button>
+  </section>
+</div>
+
+<script>
+(() => {
+  let csrf = '';
+  let files = [];
+  let session = localStorage.getItem('cw-phone-session') || '';
+  const $ = (id) => document.getElementById(id);
+  const say = (text, ok) => { const m = $('msg'); m.textContent = text; m.className = 'msg ' + (ok ? 'ok' : 'err'); m.scrollIntoView({ behavior: 'smooth' }); };
+  const ready = () => { const on = !!session && files.length > 0; $('sendNow').disabled = !on; $('addOnly').disabled = !on; };
+  const showShots = () => {
+    const box = $('shots'); box.textContent = '';
+    for (const f of files) {
+      if (/^image\//.test(f.type)) { const img = document.createElement('img'); img.src = URL.createObjectURL(f); img.alt = f.name; box.appendChild(img); }
+      else { const c = document.createElement('div'); c.className = 'filechip'; c.textContent = '📄 ' + f.name; box.appendChild(c); }
+    }
+    ready();
+  };
+
+  // The same words as the main sign-in page (web/src/shell/Login.tsx) and the server (its "Not logged in" gate).
+  const UNREACHABLE = "Can't reach CodeWorks. Check the connection and try again.";
+  const NOT_LOGGED_IN = 'Not logged in';
+  const count = (n) => n === 1 ? '1 file' : `${n} files`;
+
+  // Files shared from Android wait in the service worker's cache until a signed-in page picks them up (loadShared).
+  async function parkedShares() {
+    if (!('caches' in window)) return 0;
+    try { return (await (await caches.open('cw-share')).keys()).length; } catch { return 0; }
+  }
+  const waitingFiles = async () => files.length + await parkedShares();
+
+  // Signed out: the password form. Files already on this page, or shared and not yet picked up, are kept; say so.
+  async function showLogin(why) {
+    $('login').hidden = false; $('main').hidden = true;
+    const n = await waitingFiles();
+    $('waiting').hidden = !n;
+    $('waiting').textContent = n ? `📎 ${count(n)} waiting. Sign in to send ${n === 1 ? 'it' : 'them'}.` : '';
+    if (why) say(why, false);
+    $('pw').focus();
+  }
+
+  async function start() {
+    let me;
+    try { me = await fetch('/api/me', { credentials: 'same-origin' }); } catch { say(UNREACHABLE, false); return; }
+    if (me.status === 401) { await showLogin(); return; }
+    if (!me.ok) { say(`CodeWorks answered ${me.status} ${me.statusText}. Try again in a moment.`, false); return; }
+    csrf = (await me.json()).csrf;
+    $('login').hidden = true; $('main').hidden = false;
+    await loadSessions();
+    await loadShared();
+  }
+
+  async function loadSessions() {
+    const res = await fetch('/api/sessions', { credentials: 'same-origin' });
+    if (res.status === 401) { await showLogin(); return; }
+    const r = await res.json().catch(() => ({}));
+    if (!res.ok) { say(`Couldn't list the sessions: ${r.error || `${res.status} ${res.statusText}`}`, false); return; }
+    // CodeWorks' own test sessions (marked test by the server) are never offered here; the test browser sees them. Sessions the owner hid are left out too.
+    let testBrowser = false;
+    try { testBrowser = localStorage.getItem('cw-e2e') === '1'; } catch { /* no storage */ }
+    const live = (r.sessions || []).filter((s) => s.tmux && s.status !== 'done' && s.status !== 'failed' && (testBrowser || !s.test) && !s.hidden).sort((a, b) => b.lastEventAt - a.lastEventAt);
+    const box = $('sessions'); box.textContent = '';
+    if (!live.length) { box.innerHTML = '<p class="muted">No sessions are running in CodeWorks. Start one on the PC first.</p>'; return; }
+    if (!live.some((s) => s.tmux === session)) session = live[0].tmux;
+    const colors = { working: '#16a34a', needs_input: '#f59e0b', idle: '#64748b' };
+    for (const s of live) {
+      const d = document.createElement('div');
+      d.className = 'sess' + (s.tmux === session ? ' on' : '');
+      const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = colors[s.status] || '#64748b';
+      const t = document.createElement('div');
+      const b = document.createElement('b'); b.textContent = s.name || s.title || s.tmux;
+      const sm = document.createElement('small'); sm.textContent = `${s.project || ''} · ${s.status.replace('_', ' ')}`;
+      t.append(b, sm); d.append(dot, t);
+      d.onclick = () => { session = s.tmux; localStorage.setItem('cw-phone-session', session); for (const x of box.children) x.classList.remove('on'); d.classList.add('on'); ready(); };
+      box.appendChild(d);
+    }
+    ready();
+  }
+
+  // Files shared from Android (the service worker parked them in a cache). Picked up whenever this page is signed in,
+  // with or without ?shared=: a share made while signed out is still waiting after the password, even if this page
+  // was closed in between. One pick-up at a time, so a file is never added twice.
+  let picking = null;
+  const loadShared = () => picking || (picking = pickShared().finally(() => { picking = null; }));
+  async function pickShared() {
+    const shared = new URLSearchParams(location.search).get('shared');
+    if (shared !== null) history.replaceState(null, '', '/phone.html');
+    if (!('caches' in window)) return;
+    const cache = await caches.open('cw-share');
+    const keys = await cache.keys();
+    for (const req of keys) {
+      const res = await cache.match(req);
+      if (!res) continue;
+      const blob = await res.blob();
+      files.push(new File([blob], decodeURIComponent(res.headers.get('x-name') || 'shared'), { type: blob.type || 'application/octet-stream' }));
+      await cache.delete(req);
+    }
+    if (keys.length) showShots();
+    else if (shared === '0') say('Nothing was added: the share had no files.', false);
+  }
+
+  async function send(mode) {
+    $('sendNow').disabled = $('addOnly').disabled = true;
+    const fd = new FormData();
+    fd.append('session', session); fd.append('note', $('note').value); fd.append('mode', mode); // fields before files
+    for (const f of files) fd.append('files', f, f.name);
+    const post = async () => {
+      const r = await fetch('/api/phone/send', { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'x-csrf-token': csrf } });
+      return { r, j: await r.json().catch(() => ({})) };
+    };
+    try {
+      let { r, j } = await post();
+      // Signed in again in another tab since this page loaded: its token is stale. Re-read it and try once more.
+      if (r.status === 403 && j.error === 'Bad CSRF token') {
+        const me = await fetch('/api/me', { credentials: 'same-origin' });
+        if (me.ok) { csrf = (await me.json()).csrf; ({ r, j } = await post()); }
+      }
+      // The sign-in ran out (a day away): nothing was sent, and the files and note stay for after the password.
+      if (r.status === 401 && j.error === NOT_LOGGED_IN) { await showLogin('Not sent: you were signed out. Sign in, then press Send again. Your files and note are kept.'); return; }
+      if (!r.ok) throw new Error(j.error || r.statusText);
+      say(mode === 'send' ? `Sent ${j.files.length} file(s) to Claude.` : j.where === 'conversation' ? `Added ${j.files.length} file(s) to the message box on the PC. Press Send there.` : `Added ${j.files.length} file(s) to Claude's input line in the Terminal window (no Conversation window was open). Press Enter there.`, true);
+      files = []; $('note').value = ''; showShots();
+    } catch (e) { say('Not sent: ' + e.message, false); ready(); }
+  }
+
+  $('file').onchange = (e) => { files = files.concat([...e.target.files]).slice(0, 10); e.target.value = ''; showShots(); };
+  $('sendNow').onclick = () => send('send');
+  $('addOnly').onclick = () => send('box');
+  $('loginForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = $('signIn');
+    if (btn.disabled) return; // one try at a time: each wrong one counts toward the lockout
+    btn.disabled = true; btn.textContent = 'Signing in…';
+    try {
+      let r;
+      try { r = await fetch('/api/login', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password: $('pw').value }) }); }
+      catch { say(UNREACHABLE, false); return; }
+      if (!r.ok) {
+        // The server's own words: "This device can't sign in to CodeWorks." (403), "Wrong password" (401), or the
+        // lockout after too many wrong tries (429).
+        const why = (await r.json().catch(() => ({}))).error || `Sign-in failed (${r.status})`;
+        const n = r.status === 403 ? await waitingFiles() : 0;
+        say(n ? `${why} The ${count(n)} waiting can only be sent from a device that may sign in.` : why, false);
+        return;
+      }
+      $('pw').value = ''; $('msg').className = 'msg';
+      try { await start(); } catch (err) { say('Could not reach CodeWorks: ' + err.message, false); return; }
+      if (!$('main').hidden && files.length) say(`Signed in. ${count(files.length)} ready below: pick the session and send.`, true);
+    } finally { btn.disabled = false; btn.textContent = 'Sign in'; }
+  };
+  start().catch((e) => say('Could not reach CodeWorks: ' + e.message, false));
+})();
+</script>
+</body>
+</html>

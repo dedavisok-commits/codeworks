@@ -1,0 +1,17 @@
+{
+  // Type-checks the e2e specs (./scripts/check.sh "typecheck e2e"); Playwright itself only strips the types when it runs
+  // them. Imports without an extension (./helpers) are how Playwright loads them, hence Bundler resolution.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "allowImportingTsExtensions": true,
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "types": ["node"],
+    "typeRoots": ["../node_modules/@types"],
+    "lib": ["ES2022", "DOM"]
+  },
+  "include": ["*.ts", "fit/*.ts"]
+}

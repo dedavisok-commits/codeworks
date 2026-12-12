@@ -1,0 +1,183 @@
+#!/usr/bin/env bash
+# codeworks-dos-policy read | write <sha256-before|none> | remove <sha256-before>
+# Run as root by the admin's CodeWorks over SSH (one way), from the installed package:
+#   /opt/codeworks/deploy/dos/codeworks-dos-policy ...
+# Looks after the one Claude Code managed settings file of this server, /etc/claude-code/managed-settings.json (the
+# Class policy pack). Claude Code reads it above every other settings level. This tool:
+#  - read:   prints one JSON line: whether the file is there, its sha256 (of its bytes) and text, and whether bubblewrap
+#            and socat (which Claude Code's sandbox needs on Linux) are installed. Changes nothing.
+#  - write:  takes the new file on standard input (at most 64 KB), and writes it only when
+#              * it has exactly the shape a Class policy makes, at every depth: "prependPlugins": [] (the fix that keeps
+#                CodeWorks' bridge mod heard); optionally "sandbox" with the fence on, no way out and the four locks off,
+#                and inside its "network" optionally 1 to 100 allowed domains with allowManagedDomainsOnly; optionally
+#                "availableModels" from opus, sonnet and haiku, always with "enforceAvailableModels": true (so the Default
+#                entry and a blocked --model can't fall back to a model off the list). Nothing else, so no sign-in key or anything else can
+#                ever be put here;
+#              * the file on the server is still the one the admin was shown (its sha256, or none when there was none),
+#                and it is a plain file (not a link or anything else), in a folder owned by root that nobody else
+#                can write to;
+#              * the text is spelled exactly as the admin side writes it (two-space JSON, one newline at the end), so a
+#                repeated key can't hide a second value behind the one that was checked;
+#              * a file that turns the sandbox on finds bubblewrap and socat installed, and bubblewrap really runs for
+#                the working user (without them Claude Code would refuse to start, because the bundle says it must not
+#                run without the fence).
+#            It is written beside its final name, made root-owned and readable by all (0644: a root-only file would be
+#            skipped by Claude Code), and renamed into place, so Claude Code never reads half a file. Prints the new sha256.
+#  - remove: takes the file away, only when it is still the one the admin was shown.
+# Exit codes: 0 done; 1 a fault; 3 the file is not one this tool accepts; 4 the file changed since the admin looked;
+# 5 the sandbox's programs are missing or bubblewrap doesn't run.
+# The managed-settings.d folder, if one was made by hand, is left alone (read says so). An /etc/claude-code that exists
+# already is used as it is (its owner and mode are never changed); one that is missing is made root-owned, 0755.
+# CODEWORKS_POLICY_DIR (tests only) puts the file in another folder; then the root check and chown are skipped, and
+# bubblewrap's test run is done as the calling user.
+set -euo pipefail
+
+DIR=/etc/claude-code
+TESTING=0
+if [ -n "${CODEWORKS_POLICY_DIR:-}" ]; then DIR=$CODEWORKS_POLICY_DIR; TESTING=1; fi
+FILE=$DIR/managed-settings.json
+MAX=65536
+WORK_USER=dev
+
+die() { printf 'codeworks-dos-policy: %s\n' "$1" >&2; exit "${2:-1}"; }
+[ "$TESTING" = 1 ] || [ "$(id -u)" = 0 ] || die "run this as root."
+command -v node >/dev/null 2>&1 || die "node is not installed on this server."
+
+have() {
+  # Tests can say a program is missing (only with CODEWORKS_POLICY_DIR set).
+  if [ "$TESTING" = 1 ] && [ -n "${CODEWORKS_POLICY_MISSING:-}" ] && [[ " $CODEWORKS_POLICY_MISSING " == *" $1 "* ]]; then return 1; fi
+  command -v "$1" >/dev/null 2>&1
+}
+# The policy folder and file must be plain: no link (Claude Code would follow one outside the folder), nothing odd.
+plain_place() {
+  [ ! -L "$DIR" ] || die "$DIR is a link, so nothing was changed: fix it on the server by hand." 3
+  [ ! -e "$DIR" ] || [ -d "$DIR" ] || die "$DIR is not a folder, so nothing was changed: fix it on the server by hand." 3
+  if [ -d "$DIR" ]; then
+    # Only root may be able to change what is in the folder (Anthropic: writable only by an administrator).
+    [ "$TESTING" = 1 ] || [ "$(stat -c %u "$DIR")" = 0 ] || die "$DIR is not owned by root, so nothing was changed: fix it on the server by hand." 3
+    [ $(( 8#$(stat -c %a "$DIR") & 8#022 )) = 0 ] || die "$DIR can be written by others than its owner, so nothing was changed: fix it on the server by hand." 3
+  fi
+  if [ -L "$FILE" ] || { [ -e "$FILE" ] && [ ! -f "$FILE" ]; }; then
+    die "$FILE is a link or not a plain file, so nothing was changed: fix it on the server by hand." 3
+  fi
+}
+now_sha() { if [ -f "$FILE" ]; then sha256sum < "$FILE" | cut -d ' ' -f 1; else echo none; fi; }
+check_before() {
+  local want=$1 got
+  printf '%s' "$want" | grep -Eq '^([0-9a-f]{64}|none)$' || die "the sha256 to check against is not one." 1
+  got="$(now_sha)"
+  [ "$got" = "$want" ] || die "the policy file on this server changed since you looked at it (it is now ${got:0:12}), so nothing was changed. Look again." 4
+}
+bwrap_runs() {
+  if [ "$TESTING" = 1 ]; then
+    if [ -n "${CODEWORKS_POLICY_MISSING:-}" ] && [[ " $CODEWORKS_POLICY_MISSING " == *" bwrap-run "* ]]; then return 1; fi
+    bwrap --ro-bind / / --unshare-net --dev /dev true >/dev/null 2>&1
+  else
+    runuser -u "$WORK_USER" -- bwrap --ro-bind / / --unshare-net --dev /dev true >/dev/null 2>&1
+  fi
+}
+
+cmd="${1:-}"
+case "$cmd" in
+  read)
+    [ "$#" = 1 ] || die "read takes nothing more."
+    b=false; s=false; d=false
+    have bwrap && b=true
+    have socat && s=true
+    [ -d "$DIR/managed-settings.d" ] && d=true
+    CW_FILE="$FILE" CW_MAX="$MAX" CW_B="$b" CW_S="$s" CW_D="$d" node -e '
+      const fs = require("fs"), c = require("crypto");
+      const f = process.env.CW_FILE, out = { present: false, bwrap: process.env.CW_B === "true", socat: process.env.CW_S === "true", dropIns: process.env.CW_D === "true" };
+      try {
+        const st = fs.lstatSync(f);
+        out.present = true;
+        if (!st.isFile()) out.problem = "it is a link or not a plain file";
+        else if (st.size > Number(process.env.CW_MAX)) { out.problem = "it is larger than 64 KB"; out.size = st.size; }
+        else { const raw = fs.readFileSync(f); out.sha256 = c.createHash("sha256").update(raw).digest("hex"); out.text = raw.toString("utf8"); out.size = st.size; }
+      } catch (e) { if (e.code !== "ENOENT") { out.present = true; out.problem = "it can not be read (" + e.code + ")"; } }
+      process.stdout.write(JSON.stringify(out) + "\n");
+    '
+    ;;
+  write)
+    [ "$#" = 2 ] || die "write takes the sha256 of the file you were shown (or none)."
+    [ ! -t 0 ] || die "give the new file on standard input."
+    plain_place
+    if [ ! -d "$DIR" ]; then
+      mkdir -m 0755 "$DIR"
+      [ "$TESTING" = 1 ] || chown root:root "$DIR"
+    fi
+    exec 9> "$DIR/.codeworks-policy.lock"
+    flock -w 30 9 || die "another policy change is still running here."
+    TMP="$(mktemp "$DIR/.managed-settings.XXXXXX")"
+    trap 'rm -f "$TMP"' EXIT
+    head -c $((MAX + 1)) > "$TMP"
+    [ "$(stat -c %s "$TMP")" -le "$MAX" ] || die "the new file is larger than 64 KB, so it was not written." 3
+    [ -s "$TMP" ] || die "nothing came in on standard input." 3
+    need="$(CW_TMP="$TMP" node -e '
+      const fs = require("fs");
+      const no = (why) => { console.error(why); process.exit(3); };
+      const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+      const exact = (o, keys, where) => { const k = Object.keys(o).sort(), w = [...keys].sort(); if (k.length !== w.length || k.some((x, i) => x !== w[i])) no(where + " must have exactly " + w.join(", ")); };
+      const is = (v, want, where) => { if (v !== want) no(where + " must be " + JSON.stringify(want)); };
+      const DOMAIN = /^(?:\*\.)?(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){1,10}[a-z]{2,63}(?::[0-9]{1,5})?$/;
+      const raw = fs.readFileSync(process.env.CW_TMP, "utf8");
+      let j; try { j = JSON.parse(raw); } catch { no("the new file is not valid JSON"); }
+      // Exactly the text the admin side makes (two-space JSON and one newline): a repeated key or any other spelling of the
+      // same object is refused, so the bytes written are the bytes that were checked.
+      if (raw !== JSON.stringify(j, null, 2) + "\n") no("the new file is not written exactly the way a Class policy writes it (a repeated key, or other spacing)");
+      if (!isObj(j)) no("the new file is not a JSON object");
+      for (const k of Object.keys(j)) if (!["prependPlugins", "sandbox", "availableModels", "enforceAvailableModels"].includes(k)) no("the new file has a key this tool never writes: " + JSON.stringify(k).slice(0, 60));
+      if (!Array.isArray(j.prependPlugins) || j.prependPlugins.length !== 0) no("the new file has no bridge fix (\"prependPlugins\": [])");
+      if (j.availableModels !== undefined) {
+        const m = j.availableModels;
+        if (!Array.isArray(m) || m.length < 1 || m.length > 3 || new Set(m).size !== m.length || !m.every((x) => ["opus", "sonnet", "haiku"].includes(x))) no("availableModels must be some of opus, sonnet and haiku");
+        is(j.enforceAvailableModels, true, "enforceAvailableModels");
+      } else if (j.enforceAvailableModels !== undefined) no("enforceAvailableModels comes only with availableModels");
+      if (j.sandbox !== undefined) {
+        const s = j.sandbox;
+        if (!isObj(s)) no("sandbox is not an object");
+        exact(s, ["enabled", "failIfUnavailable", "allowUnsandboxedCommands", "enableWeakerNestedSandbox", "enableWeakerNetworkIsolation", "network"], "sandbox");
+        is(s.enabled, true, "sandbox.enabled"); is(s.failIfUnavailable, true, "sandbox.failIfUnavailable"); is(s.allowUnsandboxedCommands, false, "sandbox.allowUnsandboxedCommands");
+        is(s.enableWeakerNestedSandbox, false, "sandbox.enableWeakerNestedSandbox"); is(s.enableWeakerNetworkIsolation, false, "sandbox.enableWeakerNetworkIsolation");
+        const n = s.network;
+        if (!isObj(n)) no("sandbox.network is not an object");
+        const withDomains = n.allowedDomains !== undefined;
+        exact(n, withDomains ? ["allowAllUnixSockets", "allowLocalBinding", "allowedDomains", "allowManagedDomainsOnly"] : ["allowAllUnixSockets", "allowLocalBinding"], "sandbox.network");
+        is(n.allowAllUnixSockets, false, "sandbox.network.allowAllUnixSockets"); is(n.allowLocalBinding, false, "sandbox.network.allowLocalBinding");
+        if (withDomains) {
+          const d = n.allowedDomains;
+          if (!Array.isArray(d) || d.length < 1 || d.length > 100 || new Set(d).size !== d.length) no("allowedDomains must be 1 to 100 different domains");
+          for (const x of d) if (typeof x !== "string" || x.length > 253 || !DOMAIN.test(x)) no("allowedDomains has an entry that is not a web domain");
+          is(n.allowManagedDomainsOnly, true, "sandbox.network.allowManagedDomainsOnly");
+        }
+      } else if (j.availableModels === undefined) no("the new file has no rule in it");
+      process.stdout.write(j.sandbox ? "sandbox" : "");
+    ')" || exit $?
+    if [ "$need" = sandbox ]; then
+      missing=""
+      have bwrap || missing="$missing bubblewrap"
+      have socat || missing="$missing socat"
+      [ -z "$missing" ] || die "the sandbox needs${missing} on this server (apt install${missing}); without it Claude Code would refuse to start, so nothing was written." 5
+      bwrap_runs || die "bubblewrap is installed but does not run for the user $WORK_USER here (the kernel may not allow it), so Claude Code would refuse to start; nothing was written." 5
+    fi
+    check_before "$2"
+    chmod 0644 "$TMP"
+    [ "$TESTING" = 1 ] || chown root:root "$TMP"
+    mv -fT "$TMP" "$FILE"
+    trap - EXIT
+    now_sha
+    ;;
+  remove)
+    [ "$#" = 2 ] || die "remove takes the sha256 of the file you were shown."
+    plain_place
+    [ -d "$DIR" ] || { echo none; exit 0; }
+    exec 9> "$DIR/.codeworks-policy.lock"
+    flock -w 30 9 || die "another policy change is still running here."
+    check_before "$2"
+    rm -f "$FILE"
+    echo none
+    ;;
+  *)
+    die "use: codeworks-dos-policy read | write <sha256|none> | remove <sha256>"
+    ;;
+esac

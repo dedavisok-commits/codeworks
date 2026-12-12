@@ -1,0 +1,279 @@
+#!/usr/bin/env bash
+# codeworks-dos-install <package.tar.gz>
+# Installed as /usr/local/sbin/codeworks-dos-install (root). Puts a CodeWorks package on this client server and starts
+# it. The admin's machine copies the package here over SSH and runs this; the server never fetches anything from there.
+#
+# What it does, in order:
+#  1. unpacks the package into a new folder /opt/codeworks-<version> (the package is one top folder holding VERSION,
+#     package.json, package-lock.json, server/, web/dist, mods/ and deploy/dos/);
+#  2. installs the program parts it needs (npm ci --omit=dev) as the working user `dev`;
+#  3. points /opt/codeworks at the new folder in one step, so the service never sees a half-switched copy;
+#  4. starts (first install) or restarts (update) the codeworks service and waits for it to answer;
+#  5. refreshes the server's other CodeWorks pieces from the package (the helper commands in /usr/local/sbin, the
+#     Cloudflare Tunnel service file, the Apache site), and puts Claude Code's CodeWorks hooks and hook key in place, so
+#     an update never leaves them behind the new version; on a server with code-server, starts a job that brings it and
+#     its add-ons (the CodeWorks editor extension among them) up to the package too, which this script doesn't wait for;
+#  6. prints the version on success (the only thing it prints on standard output), and removes the package it was
+#     given when that came into /var/lib/codeworks-dos/incoming/ (the admin box writes it there, then renames it whole).
+# If the new version does not answer, it puts the previous one back and exits with a plain reason.
+# The previous folder is kept for going back by hand; older ones are removed.
+set -euo pipefail
+
+LINK=/opt/codeworks
+WORKUSER=dev
+# Where the admin box puts the package over SSH (a root-only folder the first-start script makes).
+INCOMING=/var/lib/codeworks-dos/incoming
+STAGE=""
+
+say() { printf '%s\n' "$*" >&2; }
+die() { say "codeworks-dos-install: $*"; exit 1; }
+cleanup() { [ -z "$STAGE" ] || rm -rf "$STAGE"; }
+trap cleanup EXIT
+
+# Run a command as the working user, from its home folder, with the same search path the service uses.
+as_dev() {
+  (cd "/home/$WORKUSER" && sudo -H -u "$WORKUSER" env "PATH=/home/$WORKUSER/.npm-global/bin:/usr/local/bin:/usr/bin:/bin" "$@")
+}
+
+[ "$(id -u)" = 0 ] || die "run this as root."
+PKG="${1:-}"
+[ -n "$PKG" ] || die "usage: codeworks-dos-install <package.tar.gz>"
+[ -f "$PKG" ] || die "the package file $PKG does not exist."
+[ -s "$PKG" ] || die "the package file $PKG is empty (the copy was cut short: send it again)."
+id "$WORKUSER" >/dev/null 2>&1 || die "the working user $WORKUSER does not exist (the first-start script makes it)."
+command -v node >/dev/null 2>&1 || die "Node is not installed (the first-start script installs it)."
+
+# ---- 1. Unpack ----------------------------------------------------------------------------------------------------
+# Refuse a package that tries to write outside its own folder.
+LISTING="$(tar -tzf "$PKG")" || die "$PKG is not a readable .tar.gz package."
+if grep -Eq '(^/|(^|/)\.\.(/|$))' <<< "$LISTING"; then
+  die "the package has file names that point outside its own folder; refusing it."
+fi
+STAGE="$(mktemp -d /opt/.codeworks-unpack.XXXXXX)"
+tar -xzf "$PKG" -C "$STAGE" --no-same-owner
+TOPS=("$STAGE"/*)
+[ "${#TOPS[@]}" -eq 1 ] && [ -d "${TOPS[0]}" ] || die "the package must hold exactly one top folder."
+TOP="${TOPS[0]}"
+for need in VERSION package.json package-lock.json server web/dist mods deploy/dos; do
+  [ -e "$TOP/$need" ] || die "the package is missing $need."
+done
+VERSION="$(tr -d '[:space:]' < "$TOP/VERSION")"
+printf '%s' "$VERSION" | grep -Eq '^[0-9A-Za-z][0-9A-Za-z._+-]{0,63}$' || die "the package's VERSION file does not hold a version."
+
+DEST="/opt/codeworks-$VERSION"
+# Installing the same version again keeps the old folder (it may be the live one) and gets a new, dated one.
+[ ! -e "$DEST" ] || DEST="$DEST-$(date +%Y%m%d%H%M%S)"
+PREV=""
+if [ -L "$LINK" ]; then
+  PREV="$(readlink -f "$LINK")"
+elif [ -e "$LINK" ]; then
+  die "$LINK exists and is not a link; leaving it alone."
+fi
+
+mv "$TOP" "$DEST"
+chown -R "$WORKUSER:$WORKUSER" "$DEST"
+say "Unpacked version $VERSION into $DEST."
+
+# ---- 2. Program parts ---------------------------------------------------------------------------------------------
+# The package's root package.json lists two workspaces, server/ and web/. web/ is only its built dist (the browser
+# gets it as ready-made files), so --workspace=server installs just the server's runtime parts and none of the
+# interface's (about 100 packages instead of hundreds). Native parts (the terminal, the database) come ready-made or
+# are built with the tools the first-start script installed.
+say "Installing the program parts (this takes a minute or two)..."
+as_dev bash -c 'cd "$1" && npm ci --omit=dev --workspace=server --no-audit --no-fund' _ "$DEST" >&2 \
+  || die "npm could not install the program parts for version $VERSION (see the lines above)."
+[ -f "$DEST/server/dist/index.js" ] || die "the package has no built server (server/dist/index.js)."
+
+# ---- 3. Claude Code's CodeWorks bridge ----------------------------------------------------------------------------
+# The bridge mod connects each Claude Code session to CodeWorks. Claude Code loads it from the folder named in
+# CLAUDE_CODE_PLUGIN_DIRS in dev's settings; the path goes through the /opt/codeworks link, so updates follow along.
+# Only added when nothing else is set there. The reporting hooks and the hook key (CODEWORKS_HOOK_TOKEN) go into this
+# same settings file further down (step 5), once CodeWorks has started and made its key.
+if [ -d "$DEST/mods/codeworks-bridge" ]; then
+  as_dev node -e '
+    const fs = require("fs"), path = require("path");
+    const dir = path.join(process.env.HOME, ".claude"), file = path.join(dir, "settings.json");
+    let s = {};
+    try { s = JSON.parse(fs.readFileSync(file, "utf8")); } catch { /* none yet */ }
+    if (!s || typeof s !== "object" || Array.isArray(s)) process.exit(0);
+    s.env = s.env && typeof s.env === "object" ? s.env : {};
+    if (!s.env.CLAUDE_CODE_PLUGIN_DIRS) {
+      s.env.CLAUDE_CODE_PLUGIN_DIRS = "/opt/codeworks/mods/codeworks-bridge";
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(file + ".tmp", JSON.stringify(s, null, 2) + "\n");
+      fs.renameSync(file + ".tmp", file);
+    }
+  ' >&2 || say "Could not set up Claude Code's CodeWorks bridge (not fatal)."
+fi
+
+# ---- 4. Switch, start, wait ---------------------------------------------------------------------------------------
+FIRST=0
+systemctl is-enabled --quiet codeworks.service 2>/dev/null || FIRST=1
+
+# A newer package may carry newer service files; keep ours the same (only when they differ).
+CHANGED=0
+for unit in codeworks.service codeworks-app.socket codeworks-preview.socket codeworks-cloudflared.service; do
+  if [ -f "$DEST/deploy/dos/$unit" ] && ! cmp -s "$DEST/deploy/dos/$unit" "/etc/systemd/system/$unit"; then
+    install -m 0644 "$DEST/deploy/dos/$unit" "/etc/systemd/system/$unit"
+    CHANGED=1
+  fi
+done
+[ "$CHANGED" = 0 ] || systemctl daemon-reload
+
+point_link() { # $1 = folder: replace the link in one step
+  ln -sfn "$1" "$LINK.new"
+  mv -Tf "$LINK.new" "$LINK"
+}
+point_link "$DEST"
+
+if [ "$FIRST" = 1 ]; then
+  say "First install: turning CodeWorks on."
+  systemctl daemon-reload
+  systemctl enable --now codeworks-app.socket codeworks-preview.socket
+  systemctl enable --now codeworks.service
+else
+  say "Restarting CodeWorks (its terminal sessions keep running)."
+  # The service only, never the sockets: restarting a socket closes its port.
+  systemctl restart codeworks.service
+fi
+
+healthy() {
+  local _
+  for _ in $(seq 1 60); do
+    if curl -fsS -m 2 http://127.0.0.1:7600/api/health >/dev/null 2>&1; then return 0; fi
+    sleep 1
+  done
+  return 1
+}
+
+if ! healthy; then
+  say "--- last lines of CodeWorks' log ---"
+  journalctl -u codeworks.service -n 30 --no-pager >&2 || true
+  if [ -n "$PREV" ] && [ -d "$PREV" ]; then
+    point_link "$PREV"
+    systemctl restart codeworks.service || true
+    die "version $VERSION did not answer within a minute, so the previous version ($(basename "$PREV")) was put back. Its folder $DEST is kept for looking at."
+  fi
+  die "version $VERSION did not answer within a minute (this was the first install, so there is no earlier version to go back to)."
+fi
+
+# ---- 5. The server's other pieces, from the same package ----------------------------------------------------------------
+# The first-start script wrote these once; an update brings them up to date (only the ones that differ). Nothing here is
+# fatal: the new version already answers, so a piece that can't be refreshed is said and left as it was.
+refresh_pieces() {
+  local f
+  # install writes a new file and swaps it in, so this very script (still running from the old copy) is not disturbed.
+  for f in codeworks-dos-tunnel codeworks-dos-finish codeworks-dos-install codeworks-dos-setup codeworks-code-install; do
+    if [ -f "$DEST/deploy/dos/$f" ] && ! cmp -s "$DEST/deploy/dos/$f" "/usr/local/sbin/$f"; then
+      install -m 0750 "$DEST/deploy/dos/$f" "/usr/local/sbin/$f" && say "Updated /usr/local/sbin/$f."
+    fi
+  done
+  # The pinned list beside the /usr/local/sbin copy of the code-server installer.
+  # (deploy/install/pins/ in the package; an older package kept it in deploy/dos/)
+  local pins="$DEST/deploy/install/pins/code-server.json"
+  [ -f "$pins" ] || pins="$DEST/deploy/dos/code-server-pins.json"
+  if [ -f "$pins" ] && ! cmp -s "$pins" /usr/local/share/codeworks/code-server-pins.json; then
+    install -d -m 0755 /usr/local/share/codeworks
+    install -m 0644 "$pins" /usr/local/share/codeworks/code-server-pins.json && say "Updated the pinned code-server list."
+  fi
+  refresh_apache_site
+}
+
+# A server that has code-server gets the package's pinned release and add-ons, the CodeWorks editor extension among them
+# (the first-start script installs code-server before the package arrives, so this is where the extension first goes in).
+# Its install tool leaves alone what is already right. It runs as its own job, codeworks-code-add.service (the one Add
+# code-server runs as, so the two can't run at once; code-add.update marks it as this one), under systemd: a download or apt
+# can take minutes, and this script must neither wait for that (the update has its time limit) nor stop apt with a time
+# limit of its own. A failure there costs the Code window at most, and its log is /var/lib/codeworks-dos/code-add.log.
+refresh_code_server() {
+  local tool="$DEST/deploy/dos/codeworks-code-install" state=/var/lib/codeworks-dos
+  [ -x /usr/bin/code-server ] && [ -x "$tool" ] || return 0
+  if [ -d /etc/needrestart ]; then
+    mkdir -p /etc/needrestart/conf.d
+    printf '%s\n' '$nrconf{override_rc}{qr(^codeworks-code-add\.service$)} = 0;' > /etc/needrestart/conf.d/90-codeworks-code-add.conf
+  fi
+  if systemctl is-active --quiet codeworks-code-add.service; then
+    say "An earlier code-server job is still running, so this package's isn't started (the next update brings it)."
+    return 0
+  fi
+  rm -f "$state/code-add.result"
+  touch "$state/code-add.update"
+  systemd-run --unit=codeworks-code-add --collect --quiet --expand-environment=no --setenv=HOME=/root /bin/bash -c \
+    "exec > $state/code-add.log 2>&1; $tool --user $WORKUSER --update; echo \$? > $state/code-add.result; rm -f $state/code-add.update" >&2 \
+    && say "Bringing code-server up to this package in the background (its log: $state/code-add.log)." \
+    || say "code-server could not be brought up to this package (not fatal: CodeWorks is running; run $tool --user $WORKUSER --update to see why)."
+}
+
+# The Apache site has this server's two addresses written into it, so they are read back from the site as it is now (or
+# from the access list the first-start script saved), put into the package's copy, and the result is tested before Apache
+# is told to use it. If the test fails the old site is put back.
+refresh_apache_site() {
+  local tmpl="$DEST/deploy/dos/apache-codeworks.conf" site=/etc/apache2/sites-available/codeworks.conf
+  local app="" prev="" access="/home/$WORKUSER/.codeworks/access.json" new old
+  [ -f "$tmpl" ] || return 0
+  if [ -f "$site" ]; then
+    app="$(awk '$1=="ServerName"{print $2; exit}' "$site")"
+    prev="$(awk '$1=="ServerName"{n++; if(n==2){print $2; exit}}' "$site")"
+  fi
+  if { [ -z "$app" ] || [ -z "$prev" ]; } && [ -f "$access" ]; then
+    app="$(node -e 'const a=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));console.log(a.app.hostname)' "$access" 2>/dev/null || true)"
+    prev="$(node -e 'const a=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));console.log(a.preview.hostname)' "$access" 2>/dev/null || true)"
+  fi
+  if [ -z "$app" ] || [ -z "$prev" ] || [ "$app" = "$prev" ] \
+    || [ "$(printf '%s\n%s\n' "$app" "$prev" | grep -Ecx '([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,63}')" != 2 ]; then
+    say "Could not read this server's two addresses, so the Apache site was left as it is."
+    return 0
+  fi
+  new="$(mktemp /etc/apache2/.codeworks-site.XXXXXX)"
+  sed -e "s/@APP_HOST@/$app/g" -e "s/@PREVIEW_HOST@/$prev/g" "$tmpl" > "$new"
+  if [ -f "$site" ] && cmp -s "$new" "$site"; then rm -f "$new"; return 0; fi
+  old=""
+  if [ -f "$site" ]; then old="$(mktemp /etc/apache2/.codeworks-site-old.XXXXXX)"; cp -p "$site" "$old"; fi
+  install -m 0644 "$new" "$site"
+  rm -f "$new"
+  if apachectl configtest >/dev/null 2>&1; then
+    a2ensite -q codeworks >/dev/null 2>&1 || true
+    systemctl reload apache2 && say "Updated the Apache site."
+  else
+    say "The new Apache site did not pass Apache's own test, so the old one was put back."
+    if [ -n "$old" ]; then install -m 0644 "$old" "$site"; else rm -f "$site"; fi
+  fi
+  [ -z "$old" ] || rm -f "$old"
+}
+
+# Claude Code's hooks (they report each session's state to CodeWorks) and the hook key they use. CodeWorks does not put
+# them in by itself when it starts: at home that is the Settings page's install button. A client server has no one to press
+# it before the first session, so this runs the same installer (the package's own server/dist/services/hookInstaller.js)
+# as dev, on dev's Claude Code settings. The key is the one CodeWorks made at its first start (~/.codeworks/hook-token),
+# read from the file and never printed. Running it again changes nothing that is already right.
+install_hooks() {
+  local mod="$DEST/server/dist/services/hookInstaller.js"
+  [ -f "$mod" ] || { say "The package has no hook installer; Claude Code's hooks were not set up."; return 0; }
+  as_dev env CW_HOOK_MODULE="$mod" CODEWORKS_EDITION=clean NODE_ENV=production node --input-type=module -e '
+    import fs from "node:fs"; import os from "node:os"; import path from "node:path"; import { pathToFileURL } from "node:url";
+    const dir = process.env.CODEWORKS_DATA_DIR || path.join(os.homedir(), ".codeworks");
+    let token = "";
+    try { token = fs.readFileSync(path.join(dir, "hook-token"), "utf8").trim(); } catch { /* not made yet */ }
+    if (!token) { console.error("CodeWorks has not made its hook key yet."); process.exit(3); }
+    const m = await import(pathToFileURL(process.env.CW_HOOK_MODULE).href);
+    const st = m.install(m.defaultSettingsPath(), token);
+    console.error(st.installed ? "Claude Code hooks for CodeWorks are in place." : "The hooks were written but are not all there: " + st.missing.join(", "));
+  ' >&2 || say "Could not set up Claude Code's CodeWorks hooks (not fatal: the Settings page has an install button)."
+}
+
+refresh_pieces || say "Some of the server's other pieces could not be refreshed (not fatal)."
+install_hooks
+refresh_code_server || true
+
+# ---- 6. Tidy up: keep this version and the previous one --------------------------------------------------------
+for d in /opt/codeworks-*; do
+  [ -d "$d" ] && [ -f "$d/VERSION" ] || continue
+  [ "$d" = "$DEST" ] && continue
+  [ -n "$PREV" ] && [ "$d" = "$PREV" ] && continue
+  rm -rf "$d"
+done
+# The package the admin box sent (into the incoming folder) is unpacked now: it goes, so the next push starts clean.
+if [ "$(dirname "$(readlink -f "$PKG")")" = "$(readlink -f "$INCOMING" 2>/dev/null || echo "$INCOMING")" ]; then rm -f "$PKG"; fi
+
+say "CodeWorks version $VERSION is running."
+printf '%s\n' "$VERSION"

@@ -1,0 +1,8 @@
+ Claude Code has a new setting
+
+ Do you want to turn on fast mode?
+
+ ❯ Turn it on
+   Not now
+
+ Enter to confirm · Esc to cancel

@@ -1,0 +1,14 @@
+────────────────────────────────────────────────────────────────────────────────────────────────────
+←  ☒ One  ☒ Many  ☒ Typed  ✔ Submit  →
+
+Review your answers
+
+ ● Which one?
+   → "Quoted" start
+ ● Which many?
+   → "\"Quoted\" start", Wait…, "say \"hi\", c:\\x"
+ ● Which typed?
+   → "quoted" words
+
+❯ 1. Submit answers
+  2. Cancel

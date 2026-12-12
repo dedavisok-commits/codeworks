@@ -1,0 +1,17 @@
+[
+  {
+    "name": "code-server",
+    "version": "4.144.0",
+    "licence": "MIT",
+    "usedBy": "Code window (installed on a server by the code-server install tool and the client-server install script)",
+    "homepage": "https://github.com/coder/code-server",
+    "copyright": [
+      "Copyright (c) 2019 Coder Technologies Inc.",
+      "Built from Microsoft's open-source Code - OSS project: Copyright (c) Microsoft Corporation (MIT). Microsoft, Visual Studio and Visual Studio Code are trademarks of the Microsoft group of companies."
+    ],
+    "files": [
+      "code-server/LICENSE",
+      "code-server/ThirdPartyNotices.txt"
+    ]
+  }
+]

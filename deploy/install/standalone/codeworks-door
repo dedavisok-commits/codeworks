@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# codeworks-door check     is the door shut to everything but its own way in? (exit 1, with each reason, when not)
+# codeworks-door status    the kind of door, its addresses, what listens, the certificate, setup
+# codeworks-door address   CodeWorks' own address
+# codeworks-door renew     the tailscale door's certificate, from Tailscale, then Apache reloads (run weekly by a timer)
+# Installed as /usr/local/sbin/codeworks-door (root) by the standalone installer. The door's own rules are in CodeWorks
+# (server/dist/cli/door.js, the same checks the running server makes on every visit); this adds what only root can see.
+set -euo pipefail
+
+WORKUSER=dev
+CLI_PATH=/opt/codeworks/server/dist/cli/door.js
+DOOR=/etc/codeworks/door.json
+SECRET=/etc/apache2/codeworks-door-secret.conf
+
+die() { printf 'codeworks-door: %s\n' "$*" >&2; exit 1; }
+[ "$(id -u)" = 0 ] || die "run this as root: sudo codeworks-door ..."
+[ -f "$CLI_PATH" ] || die "CodeWorks is not installed yet ($CLI_PATH is missing)."
+CLI="$(readlink -f "$CLI_PATH")"
+run_cli() {
+  (cd "/home/$WORKUSER" && exec sudo -H -u "$WORKUSER" env \
+    "PATH=/home/$WORKUSER/.npm-global/bin:/usr/local/bin:/usr/bin:/bin" CODEWORKS_EDITION=clean NODE_ENV=production \
+    node "$CLI" "$@")
+}
+mode() { sed -nE 's/.*"mode":"([a-z]+)".*/\1/p' "$DOOR" 2>/dev/null | head -n 1; }
+# The tailscale door's name, read here as root from door.json (never from the working user's tools), and checked.
+ts_host() {
+  local h
+  h="$(sed -nE 's#.*"app":\{"origin":"https://([a-z0-9.-]+):743".*#\1#p' "$DOOR" 2>/dev/null | head -n 1)"
+  printf '%s' "$h" | grep -Eqx '([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,63}' || die "door.json has no usable tailnet name for the door."
+  printf '%s' "$h"
+}
+code() { curl -s -o /dev/null -m 5 -w '%{http_code}' "$@" || true; }
+
+case "${1:-}" in
+  address) run_cli address ;;
+  status) run_cli status ;;
+  renew)
+    [ "$(mode)" = tailscale ] || { echo "Only a tailscale door has a certificate to renew."; exit 0; }
+    HOST="$(ts_host)"
+    tailscale cert --cert-file /etc/codeworks/tls/door.crt --key-file /etc/codeworks/tls/door.key -- "$HOST"
+    chmod 0600 /etc/codeworks/tls/door.key
+    apachectl configtest && systemctl reload apache2
+    ;;
+  check)
+    PROBLEMS=()
+    # CodeWorks' own rules: door.json, what listens on the door's ports, a Cloudflare door's settings.
+    run_cli check || PROBLEMS+=("CodeWorks' own door check failed (above).")
+    M="$(mode)"
+    case "$M" in
+      tailscale|ssh)
+        # Only root may listen on the door's ports (743, 744) while the low-port limit stays at 1024.
+        U="$(sysctl -n net.ipv4.ip_unprivileged_port_start 2>/dev/null || echo unknown)"
+        case "$U" in ''|*[!0-9]*) PROBLEMS+=("net.ipv4.ip_unprivileged_port_start can't be read.") ;; *) [ "$U" -ge 1024 ] || PROBLEMS+=("Any account may listen on ports from $U up (net.ipv4.ip_unprivileged_port_start), so the door's ports aren't root's only: set it back to 1024.") ;; esac
+        if command -v getcap >/dev/null 2>&1; then
+          CAPS="$(getcap -r /usr/bin /usr/sbin /usr/local/bin /usr/local/sbin /opt 2>/dev/null | grep -i cap_net_bind_service || true)"
+          [ -z "$CAPS" ] || echo "Door check, a warning: these programs may listen on low ports without being root (cap_net_bind_service): $(tr '\n' ';' <<< "$CAPS")" >&2
+        fi
+        [ -f "$SECRET" ] || PROBLEMS+=("$SECRET is missing.")
+        if [ -f "$SECRET" ] && [ "$(stat -c '%U:%G %a' "$SECRET")" != "root:root 600" ]; then PROBLEMS+=("$SECRET must be root:root 600 (it holds the door's stamps).");fi
+        [ "$(stat -c '%U %a' "$DOOR")" = "root 644" ] || PROBLEMS+=("$DOOR must belong to root, mode 644.")
+        SITE=/etc/apache2/sites-enabled/codeworks-door.conf
+        [ -e "$SITE" ] || PROBLEMS+=("The door's Apache site is not enabled ($SITE).")
+        if [ -e "$SITE" ]; then
+          for need in '<LocationMatch "^/api/hooks/?$">' '<Location /api/mod/>' '<Location /api/editor/>'; do
+            grep -qF "$need" "$SITE" || PROBLEMS+=("The door's Apache site lacks its deny on ${need}.")
+          done
+        fi
+        # A program on this server, straight to CodeWorks: no stamp, so refused.
+        C="$(code http://127.0.0.1:7600/api/edition)"; [ "$C" = 401 ] || PROBLEMS+=("CodeWorks answered $C, not 401, to a visit that didn't come through the door.")
+        if [ "$M" = ssh ]; then
+          # Apache's side of the door is 127.0.0.1:743; the browser's is localhost:7443, at the far end of the tunnel.
+          C="$(code -H 'Host: localhost:7443' http://127.0.0.1:743/api/edition)"; [ "$C" = 200 ] || PROBLEMS+=("Through the door, CodeWorks answered $C, not 200.")
+          C="$(code -H 'Host: elsewhere.example' http://127.0.0.1:743/api/edition)"; [ "$C" = 403 ] || PROBLEMS+=("Under another name, the door answered $C, not 403.")
+          C="$(code -X POST -H 'Host: localhost:7443' http://127.0.0.1:743/api/mod/usage)"; [ "$C" = 403 ] || PROBLEMS+=("Through the door, /api/mod/ answered $C, not 403.")
+        else
+          openssl x509 -checkend 604800 -noout -in /etc/codeworks/tls/door.crt >/dev/null 2>&1 || PROBLEMS+=("The door's certificate is missing or runs out within a week (run: sudo codeworks-door renew).")
+          HOST="$(ts_host)"
+          IP4="$(tailscale ip -4 2>/dev/null | head -n 1)"
+          # From this server itself (its own tailnet address) the door says no: only the tailnet's other machines get in.
+          C="$(code --resolve "$HOST:743:$IP4" "https://$HOST:743/api/edition")"; [ "$C" = 403 ] || PROBLEMS+=("From this server itself, the door answered $C, not 403.")
+        fi
+        ;;
+      cloudflare) ;;
+      *) PROBLEMS+=("$DOOR is missing or has no known mode.") ;;
+    esac
+    # Apache's status and info pages show other visits (their addresses, sometimes a one-time pass): the door's site refuses
+    # them, but say so when they are on at all.
+    if apachectl -M 2>/dev/null | grep -Eq '^[[:space:]]*(info|status)_module'; then
+      echo "Door check, a warning: Apache's status or info module is on (mod_status, mod_info). The door's site refuses /server-status and /server-info, but other sites on this server may not; turn them off unless you need them: sudo a2dismod status info" >&2
+    fi
+    if [ "${#PROBLEMS[@]}" -gt 0 ]; then printf 'Door check: %s\n' "${PROBLEMS[@]}" >&2; exit 1; fi
+    echo "Door check: the $M door is shut to everything but its own way in."
+    ;;
+  *) die "usage: codeworks-door check | status | address | renew" ;;
+esac

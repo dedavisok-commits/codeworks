@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "title": "Hello",
+  "files": ["tests/"],
+  "tests": [
+    { "title": "main.py says Hello", "command": ["sh", "tests/check.sh"], "timeout": 10, "points": 5 },
+    { "title": "running it prints Hello", "kind": "output", "command": ["python3", "main.py"], "expect": "Hello", "match": "included", "timeout": 10, "points": 5 }
+  ]
+}

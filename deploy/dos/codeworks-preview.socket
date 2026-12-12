@@ -1,0 +1,15 @@
+# CodeWorks Preview door port, held by systemd. Installed to /etc/systemd/system/codeworks-preview.socket by the
+# first-start script. The same as codeworks-app.socket, for 127.0.0.1:7602, where Apache's :7444 relays the Preview
+# window: never free while CodeWorks restarts.
+# Restart codeworks.service, never this unit: restarting a socket closes the port for a moment, and CodeWorks with it.
+[Unit]
+Description=CodeWorks preview proxy port (127.0.0.1:7602)
+
+[Socket]
+ListenStream=127.0.0.1:7602
+# The Preview door finds its socket by this name.
+FileDescriptorName=preview
+Service=codeworks.service
+
+[Install]
+WantedBy=sockets.target

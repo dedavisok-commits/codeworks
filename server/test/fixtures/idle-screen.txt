@@ -1,0 +1,50 @@
+
+ ▐▛███▛█▄╱✦  Claude Code v2.1.296
+▝▜██████▘    Haiku 5.5 with low effort · Claude Pro
+ ▝▝   ▝▝     /srv/www/test 
+
+
+❯ Use the AskUserQuestion tool exactly once to ask me "Which colour?" with options "Red" and "Blue". Do nothing else.
+
+● User answered Claude's questions:
+  ⎿  · Which colour? → Red
+
+● You picked Red.
+
+✻ Brewed for 2s · done 11:42 AM
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+● CodeWorks: connected · 24,623 events                                                                                                                                                              [-]
+                                                                                                                                                                           ○ low · ultracode · /effort
+─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── ask debug kq71zrta ─
+❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← 1 agent

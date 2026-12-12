@@ -1,0 +1,16 @@
+────────────────────────────────────────────────────────────────────────────────────────────────────
+←  ☒ Long  ☒ Sides  ☒ Size  ✔ Submit  →
+
+Review your answers
+
+ │ ● This is a deliberately long question for the review screen, written so that it wraps onto a
+ │   second line when the terminal is one hundred columns wide?
+   → Yes, wrap it (Recommended)
+ ● Which sides do you want?
+   → Fries, "Salad, with dressing"
+ ● Which size?
+   → Medium, please,  and "not too big" either; this typed answer is long enough that it wraps on
+   the review screen as well
+
+❯ 1. Submit answers
+  2. Cancel

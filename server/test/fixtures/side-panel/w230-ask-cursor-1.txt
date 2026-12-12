@@ -1,0 +1,60 @@
+
+ ▐▛███▛█▄╱✦  Claude Code v2.1.311                                                                                                            8 files changed +3                                                                     ✕
+▝▜██████▘    Haiku 5.5 · Claude Pro
+ ▝▝   ▝▝     /srv/www/test/sidepanel-tmp                                                                                                     f1.txt                                                                                +1
+                                                                                                                                             f2.txt                                                                                +1
+                                                                                                                                             f3.txt                                                                                +1
+❯ Testing a UI. Use one Bash call: for i in 1 2 3; do echo changed >> f$i.txt; done; for i in 4 5 6 7 8; do echo new > g$i.txt; done. Then   g4.txt
+  reply with just the word done.                                                                                                             g5.txt
+                                                                                                                                             g6.txt
+  Ran 1 shell command                                                                                                                        g7.txt
+                                                                                                                                             g8.txt
+● done
+                                                                                                                                             ────────────────────────────────────────────────────────────────────────────────────────
+  Appended a line to f1, f2 and f3, and wrote five new files, g4 to g8, in this folder.                                                      f1.txt
+  All eight show in the diff panel now.                                                                                                      ────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                                                              1  line 1
+✻ Cogitated for 10s · done 10:14 AM                                                                                                           2 +changed
+                                                                                                                                              3
+❯ /diff
+  ⎿  Diff panel shown                                                                                                                        ────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                                                             f2.txt
+❯ Testing a UI. Do nothing else: call the AskUserQuestion tool exactly once with exactly this input JSON, then after the answer comes back   ────────────────────────────────────────────────────────────────────────────────────────
+  reply with just the word done. Input: {"questions": [{"question": "Two flashcard sets in the Thai class play audio by their first           1  line 2
+  speaker. It sometimes skips the final word while the Korean decks already have the clean take. What do you want?", "header": "Thai clip",   2 +changed
+  "multiSelect": false, "options": [{"label": "Leave it (Recommended)", "description": "Nothing to do. The set plays out loud, and most of    3
+  your learners will not mind that little slip but one is a partial match to what the app currently says."}, {"label": "Record the clip
+  again", "description": "I contact the voice-actors, record new soundtracks and trim each track of leading air; you check the               ────────────────────────────────────────────────────────────────────────────────────────
+  spectrograms, listen for clipping and pick a single volume-setting once so levels sync. Then phones refresh all lessons a day later"}]}]}  f3.txt
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── ────────────────────────────────────────────────────────────────────────────────────────
+ ☐ Thai clip                                                                                                                                  1  line 3
+                                                                                                                                              2 +changed
+│ Two flashcard sets in the Thai class play audio by their first speaker. It sometimes skips the final word while the Korean decks already
+│ have the clean take. What do you want?                                                                                                     ────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                                                             g4.txt (untracked)
+❯ 1. Leave it (Recommended)                                                                                                                  ────────────────────────────────────────────────────────────────────────────────────────
+     Nothing to do. The set plays out loud, and most of your learners will not mind that little slip but one is a partial match to what the  New file not yet staged.
+     set currently says.                                                                                                                     Run `git add :/g4.txt` to see line counts.
+  2. Record the clip again
+     I contact the voice-actors, record new soundtracks and trim each track of leading air; you check the spectrograms, listen for clipping  ────────────────────────────────────────────────────────────────────────────────────────
+     and pick a single volume-setting once so levels sync. Then phones refresh all lessons a day later                                       g5.txt (untracked)
+  3. Type something.                                                                                                                         ────────────────────────────────────────────────────────────────────────────────────────
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── New file not yet staged.
+  4. Chat about this                                                                                                                         Run `git add :/g5.txt` to see line counts.
+
+Enter to select · ↑/↓ to navigate · Esc to cancel                                                                                            ────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                                                             g6.txt (untracked)
+                                                                                                                                             ────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                                                             New file not yet staged.
+                                                                                                                                             Run `git add :/g6.txt` to see line counts.
+
+                                                                                                                                             ────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                                                             g7.txt (untracked)
+                                                                                                                                             ────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                                                             New file not yet staged.
+                                                                                                                                             Run `git add :/g7.txt` to see line counts.
+
+                                                                                                                                             ────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                                                             g8.txt (untracked)
+                                                                                                                                             ────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                                                             New file not yet staged.

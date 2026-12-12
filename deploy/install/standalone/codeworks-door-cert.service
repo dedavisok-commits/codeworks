@@ -1,0 +1,9 @@
+# Renews the door's certificate from Tailscale (tailscale door only), then reloads Apache. Run weekly by its timer.
+# Installed to /etc/systemd/system/ by the standalone installer.
+[Unit]
+Description=Renew CodeWorks door certificate (Tailscale)
+After=tailscaled.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/codeworks-door renew

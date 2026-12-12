@@ -1,0 +1,10 @@
+────────────────────────────────────────────────────────────────────────────────────────────────────
+←  ☒ Toppings  ✔ Submit  →
+
+Review your answers
+
+ ● Which toppings do you want?
+   → Cheese and ham, Olives; black, Plain, "extra, crispy"
+
+❯ 1. Submit answers
+  2. Cancel

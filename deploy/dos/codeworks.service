@@ -1,0 +1,52 @@
+# CodeWorks on a client server. Installed to /etc/systemd/system/codeworks.service, with codeworks-app.socket and
+# codeworks-preview.socket beside it.
+# Serves 127.0.0.1:7600 (app) and 127.0.0.1:7602 (Preview door) on sockets systemd holds and passes in, never on ports of
+# its own; Apache (ports 7443/7444 on 127.0.0.1) is the front door, behind the Cloudflare Tunnel.
+# The code lives in /opt/codeworks, a link to the installed version's folder (codeworks-dos-install switches it).
+[Unit]
+Description=CodeWorks (browser command center for Claude Code)
+After=network.target codeworks-app.socket codeworks-preview.socket
+Requires=codeworks-app.socket codeworks-preview.socket
+# Never give up restarting: a service that hits its start limit takes its socket units down with it, and they close the
+# ports. RestartSec keeps a crash loop to one start every 2 s.
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=dev
+Group=dev
+WorkingDirectory=/opt/codeworks
+ExecStart=/usr/bin/node server/dist/index.js
+# The two listening sockets, which the server finds by name (FileDescriptorName=app and preview).
+Sockets=codeworks-app.socket codeworks-preview.socket
+Environment=NODE_ENV=production
+Environment=LANG=C.UTF-8
+# The clean edition: nothing of the home setup, sign-in through Cloudflare Access's pass.
+Environment=CODEWORKS_EDITION=clean
+# code-server's command line never uses a store: only CodeWorks' checked add-on list installs (services/code/extensions.ts).
+Environment=EXTENSIONS_GALLERY={}
+Environment=PATH=/home/dev/.local/bin:/home/dev/.npm-global/bin:/usr/local/bin:/usr/bin:/bin
+Restart=on-failure
+RestartSec=2
+
+# KillMode=process: the tmux server that hosts every Claude Code session is started by this service, so it lives in
+# this unit's cgroup. With the default KillMode=control-group, `systemctl restart codeworks` would kill tmux and every
+# running session. With KillMode=process only the node process is signalled; tmux and the sessions survive and the new
+# node process picks them up again.
+KillMode=process
+TimeoutStopSec=15
+
+# Hardening that is safe for this workload. Deliberately NOT set:
+#  - NoNewPrivileges: must stay false, because Claude Code sessions started from here run `sudo` (setuid).
+#  - ProtectSystem/ProtectHome/PrivateTmp/PrivateDevices: sessions edit files anywhere, and PrivateTmp would hide
+#    the tmux socket from `tmux attach` over SSH.
+#  - RestrictSUIDSGID: also breaks sudo.
+NoNewPrivileges=false
+LockPersonality=true
+ProtectClock=true
+ProtectHostname=true
+RestrictRealtime=true
+
+[Install]
+WantedBy=multi-user.target
+Also=codeworks-app.socket codeworks-preview.socket

@@ -1,0 +1,4 @@
+label=Installing mise (pinned language versions for projects)
+option=extras
+edition=both
+feature=toolchain

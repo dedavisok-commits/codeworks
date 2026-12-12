@@ -1,0 +1,29 @@
+/* The Database window (DatabaseWindow.tsx). */
+.db-win { display: flex; flex-direction: column; height: 100%; min-height: 0; font-size: 13px; }
+.db-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px; border-bottom: 1px solid var(--border); }
+.db-pick { display: flex; align-items: center; gap: 6px; }
+.db-pick select { max-width: 360px; }
+.db-main { display: flex; flex: 1; min-height: 0; }
+.db-side { width: 240px; flex: none; display: flex; flex-direction: column; border-right: 1px solid var(--border); min-height: 0; }
+.db-side-head { padding: 8px; display: flex; flex-direction: column; gap: 6px; border-bottom: 1px solid var(--border); }
+.db-side-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.db-tables { flex: 1; overflow: auto; padding: 4px 0; }
+.db-table { display: flex; width: 100%; text-align: left; background: none; border: 0; color: inherit; padding: 4px 10px; cursor: pointer; font: inherit; }
+.db-table:hover, .db-table.sel { background: var(--hover, rgba(127, 127, 127, .15)); }
+.db-view { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.db-query { padding: 8px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
+.db-query textarea { width: 100%; box-sizing: border-box; font-family: var(--mono, monospace); resize: vertical; }
+.db-query-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.db-result { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.db-result-note { padding: 6px 8px; }
+.db-grid-wrap { flex: 1; overflow: auto; }
+.db-grid { border-collapse: collapse; font-family: var(--mono, monospace); font-size: 12px; }
+.db-grid th, .db-grid td { border: 1px solid var(--border); padding: 3px 8px; text-align: left; vertical-align: top; white-space: pre-wrap; max-width: 480px; overflow-wrap: anywhere; }
+.db-grid th { position: sticky; top: 0; background: var(--bg-2, var(--bg)); }
+.db-null { color: var(--fg-3); font-style: italic; }
+.db-login { padding: 12px 16px; max-width: 720px; display: flex; flex-direction: column; gap: 8px; }
+.db-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.db-form label { display: flex; flex-direction: column; gap: 3px; }
+.db-sql { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; padding: 8px; border: 1px solid var(--border); border-radius: 6px; }
+.db-decl-list { padding-left: 18px; }
+.db-err { color: var(--needs); }

@@ -1,0 +1,5 @@
+label=Installing cloudflared for Share
+option=share
+edition=both
+feature=share
+runner=standalone

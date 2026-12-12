@@ -1,0 +1,4 @@
+● Bash(npm test)
+  ⎿  API Error (529 Overloaded) · Retrying in 8 seconds… (attempt 4/10)
+
+> 

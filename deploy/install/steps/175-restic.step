@@ -1,0 +1,5 @@
+label=Installing restic for Backups
+option=extras
+edition=both
+feature=backups
+runner=standalone

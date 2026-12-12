@@ -1,0 +1,4 @@
+const el = document.getElementById('a');
+el.textContent = userText;
+el.innerHTML = "<b>fixed</b>";
+execFile('ls', [dir]);

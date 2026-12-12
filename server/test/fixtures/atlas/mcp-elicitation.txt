@@ -1,0 +1,40 @@
+
+ ▐▛███▛█   Claude Code v2.1.316
+▝▜██████▀  Haiku 5.5 · Claude Ultra
+ ▝▝   ▝▝   /home/dev/projects/a
+
+
+❯ Call the ask tool from the asker MCP server once.
+
+● Calling asker · 16s…
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  MCP server “asker” requests your input
+
+  Which colour?
+
+  ❯   Colour: Type something…
+
+    Accept    Decline
+
+  Esc to cancel · ↑/↓ to navigate · Backspace to unset

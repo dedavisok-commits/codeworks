@@ -1,0 +1,4 @@
+/* Reset to starter's row in the Restore points tab (StarterRow.tsx). */
+.restore-starter { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-bottom: 1px solid var(--border); font-size: 13px; }
+.restore-starter .sub { color: var(--fg-3); }
+.restore-starter-buttons { display: flex; flex-wrap: wrap; gap: 6px; }

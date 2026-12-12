@@ -1,0 +1,40 @@
+.terminal-panel { background: var(--bg); }
+.term-toolbar { min-height: 36px; padding: 4px 8px; font-size: 13px; }
+.term-host { flex: 1; min-height: 0; padding: 4px 0 0 6px; background: var(--bg); }
+.term-host .xterm { height: 100%; }
+.term-search { padding: 6px 8px; border-bottom: 1px solid var(--border); gap: 6px; }
+.term-search input { flex: 1; }
+.quickbar { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-top: 1px solid var(--border); background: var(--bg-2); flex-wrap: wrap; }
+.quickbar.active { background: var(--needs-bg); border-top: 2px solid var(--needs); }
+.quickbar-msg { flex: 1; min-width: 180px; font-size: 13px; }
+.quickbar-keys { display: flex; gap: 6px; }
+.quickbar .qk { min-width: 52px; min-height: 40px; justify-content: center; font-size: 16px; font-weight: 700; }
+@media (max-width: 700px) {
+  .quickbar-keys { width: 100%; }
+  .quickbar .qk { flex: 1; min-height: 56px; font-size: 18px; }
+}
+/* A touch screen's keys for the terminal (TouchKeys.tsx): big enough for a finger, a second row in a narrow window. */
+.term-keys { flex: none; display: flex; flex-wrap: wrap; gap: 4px; padding: 6px; border-top: 1px solid var(--border); background: var(--bg-2); touch-action: manipulation; }
+.term-keys .btn { flex: none; min-width: 44px; min-height: 44px; padding: 0 8px; justify-content: center; font-size: 15px; font-weight: 600; }
+.term-keys .term-keys-gap { flex: 1 0 0; }
+/* Page up, Page down, Bottom scroll: one group, set apart from the keys that answer Claude by a line, that wraps to the
+   next row as a whole in a narrow window. */
+.term-keys .term-view-keys { flex: none; display: flex; gap: 4px; padding-left: 8px; margin-left: 4px; border-left: 1px solid var(--border); }
+.term-keys .term-view-key { font-weight: 500; }
+/* One finger swipes the history (touchScroll.ts): the browser doesn't pan or scroll the page from here; two fingers still pinch. */
+.term-zoom { touch-action: pinch-zoom; }
+/* Holds the counter-zoomed terminal host (see zoomRef in index.tsx). */
+.term-zoom { flex: 1; min-height: 0; position: relative; overflow: hidden; }
+.term-zoom > .term-host { position: absolute; top: 0; left: 0; box-sizing: border-box; }
+/* Not in charge of the size and drawn at another screen's (sizing.ts): a cover takes the first click or tap, and a small
+   Fit here sits top right, clear of the scrollbar. */
+.term-cover { position: absolute; inset: 0; z-index: 20; cursor: pointer; }
+.term-fit { position: absolute; top: 6px; right: 18px; z-index: 21; max-width: calc(100% - 24px); display: flex; align-items: center; gap: 8px; padding: 3px 3px 3px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-2); color: var(--fg-2); font-size: 12px; box-shadow: var(--shadow); }
+.term-fit > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* a narrow window keeps the button */
+.term-fit > .btn { flex: none; }
+/* The sign-in helper (SigninHelper.tsx): over the terminal of a sign-in session while Claude Code waits for a login code. */
+.term-signin { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 2px solid var(--needs); background: var(--needs-bg); font-size: 13px; }
+.term-signin.bad, .term-signin .term-signin-bad { color: var(--error); }
+.term-signin-what { font-weight: 600; }
+.term-signin-code { display: flex; align-items: center; gap: 6px; flex: 1 1 260px; min-width: 0; }
+.term-signin-code input { flex: 1; min-width: 0; font-family: var(--mono, monospace); }

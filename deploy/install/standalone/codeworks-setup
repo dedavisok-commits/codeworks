@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# codeworks-setup password [--replace]   your CodeWorks password: the first account (or, with --replace, a new one)
+# codeworks-setup status                  how far setup is
+# Installed as /usr/local/sbin/codeworks-setup (root) by the standalone installer. A door to CodeWorks' own setup tool
+# (server/dist/cli/setup.js), which runs as the working user `dev` (it keeps its files in dev's home).
+#
+# The first account is made here, on the server's command line, never by a web page. The password is asked twice without
+# showing it, and handed to the tool on standard input: never as an argument, so it is never in the process list, and never
+# written anywhere but as a hash. Every CodeWorks login ends when it is set.
+set -euo pipefail
+
+WORKUSER=dev
+CLI_PATH=/opt/codeworks/server/dist/cli/setup.js
+
+die() { printf 'codeworks-setup: %s\n' "$*" >&2; exit 1; }
+usage() { die "usage: codeworks-setup password [--replace] | status"; }
+
+[ "$(id -u)" = 0 ] || die "run this as root: sudo codeworks-setup ..."
+[ -f "$CLI_PATH" ] || die "CodeWorks is not installed yet ($CLI_PATH is missing)."
+# /opt/codeworks is a link to the installed version: run the tool by its real path (its own "am I the program" check).
+CLI="$(readlink -f "$CLI_PATH")"
+
+run_cli() {
+  (cd "/home/$WORKUSER" && exec sudo -H -u "$WORKUSER" env \
+    "PATH=/home/$WORKUSER/.npm-global/bin:/usr/local/bin:/usr/bin:/bin" CODEWORKS_EDITION=clean NODE_ENV=production \
+    node "$CLI" "$@")
+}
+
+case "${1:-}" in
+  password)
+    shift
+    REPLACE=()
+    case "${1:-}" in
+      --replace) REPLACE=(--replace); shift ;;
+      '') ;;
+      *) usage ;;
+    esac
+    [ "$#" -eq 0 ] || usage
+    if [ -t 0 ]; then
+      IFS= read -rs -p "Your CodeWorks password (12 characters or more): " A; printf '\n' >&2
+      IFS= read -rs -p "Type it again: " B; printf '\n' >&2
+      # printf is part of the shell: the password is on no command line.
+      printf '%s\n%s\n' "$A" "$B" | run_cli set-password "${REPLACE[@]}"
+      unset A B
+    else
+      # Two lines on standard input, passed straight through.
+      run_cli set-password "${REPLACE[@]}"
+    fi
+    ;;
+  status)
+    [ "$#" -eq 1 ] || usage
+    run_cli status
+    ;;
+  *) usage ;;
+esac

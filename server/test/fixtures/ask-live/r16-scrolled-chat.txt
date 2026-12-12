@@ -1,0 +1,16 @@
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ ☐ Chart
+
+Which chart should the weather page open with? (each one works on phones)
+
+↑ 2. rain-chance-bars
+     Better on wet days, but flat and empty in summer.
+  3. wind-direction-rose
+     Pretty, though most people only check it before a ride.
+  4. uv-index
+     Smallest of the four, but useful only around noon.
+  5. Type something.
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 6. Chat about this
+
+Enter to select · ↑/↓ to navigate · ctrl+g to edit in Vim · Esc to cancel

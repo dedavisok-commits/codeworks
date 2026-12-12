@@ -1,0 +1,2 @@
+# CodeWorks source must never be served as files. Only the reverse proxy serves the app.
+Require all denied

@@ -1,0 +1,539 @@
+#!/usr/bin/python3 -I
+"""cw-android-publish: hand an Android build to CodeWorks through the drop folder.
+
+Usage:
+  cw-android-publish --project DIR [--ok|--failed] [--log FILE] [--tasks "assembleDebug ..."] [--duration-ms N]
+                     [--warnings-file F] [--errors-file F]
+                     [--package PKG] [--version-code N] [--version-name NAME] [ARTIFACT.apk|ARTIFACT.aab ...]
+
+Copies the APK/AAB files (found under DIR/*/build/outputs when none are named) into
+  $CW_ANDROID_APPS (default ~/android/apps)/<package>/builds/<versionCode>-<UTC yyyymmddThhmmss>/
+with build.json and gradle.log (the last 2,000 lines of --log), points <package>/latest.json at it, keeps the newest
+10 builds of the app plus the newest good build with an APK of each variant, and prints the new folder. A
+module-qualified task (--tasks :app:assembleDebug) takes artifacts only from that module. Package and version come
+from the APK (aapt2 dump badging; $CW_AAPT2, default ~/android/sdk/build-tools/36.0.0/aapt2); for an AAB alone
+or a failed build without artifacts, from --package/--version-code/--version-name or the app module's build file
+when it states them plainly (a failed build with no artifacts goes under the app this project published last when
+that is the build file's applicationId or a suffixed form of it, such as .debug, or when the build file does not
+say). A failed build with no artifacts still gets a build.json (ok: false) so CodeWorks can show its errors.
+
+It never reads signing files (keystores, *.properties): only the artifacts, the log, the warning/error lists and the
+app module's build.gradle(.kts) for applicationId/versionCode/versionName. A --log/--warnings-file/--errors-file that
+looks like a key or config file (by name, or under /etc, ~/.config, ~/.ssh, ~/.android, ...) is refused. Generic: any Android project on this box.
+"""
+import datetime
+import errno
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+APPS_ROOT = os.environ.get('CW_ANDROID_APPS') or os.path.expanduser('~/android/apps')
+AAPT2 = os.environ.get('CW_AAPT2') or os.path.expanduser('~/android/sdk/build-tools/36.0.0/aapt2')
+KEEP = 10
+LOG_LINES = 2000
+MAX_LINES = 200
+MAX_LINE_LEN = 1000
+PACKAGE_RE = re.compile(r'^[A-Za-z]\w*(\.[A-Za-z_]\w*)+$')
+BUILD_RE = re.compile(r'^\d{1,10}-\d{8}T\d{6}$')
+ZIP_MAGIC = b'PK\x03\x04'
+
+
+def die(msg, code=2):
+    print(f'cw-android-publish: {msg}', file=sys.stderr)
+    sys.exit(code)
+
+
+def clean_line(s):
+    s = re.sub(r'\x1b\[[0-9;?]*[A-Za-z]', '', s)
+    s = re.sub(r'[\x00-\x08\x0b-\x1f\x7f]', ' ', s).strip()
+    return s[:MAX_LINE_LEN]
+
+
+def parse_args(argv):
+    o = {'project': None, 'ok': None, 'log': None, 'tasks': [], 'duration': None, 'warnings': None, 'errors': None,
+         'package': None, 'version_code': None, 'version_name': None, 'artifacts': []}
+    takes = {'--project': 'project', '--log': 'log', '--tasks': 'tasks', '--duration-ms': 'duration',
+             '--warnings-file': 'warnings', '--errors-file': 'errors', '--package': 'package',
+             '--version-code': 'version_code', '--version-name': 'version_name'}
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a in ('-h', '--help'):
+            print(__doc__.strip())
+            sys.exit(0)
+        if a == '--ok':
+            o['ok'] = True
+        elif a == '--failed':
+            o['ok'] = False
+        elif a == '--':
+            o['artifacts'] += argv[i + 1:]
+            break
+        elif a in takes:
+            if i + 1 >= len(argv):
+                die(f'{a} needs a value')
+            o[takes[a]] = argv[i + 1]
+            i += 1
+        elif a.startswith('-'):
+            die(f'unknown option {a} (see --help)')
+        else:
+            o['artifacts'].append(a)
+        i += 1
+    if not o['project']:
+        die('--project DIR is required')
+    o['tasks'] = (o['tasks'] or '').split() if isinstance(o['tasks'], str) else []
+    if o['duration'] is not None:
+        if not re.fullmatch(r'\d{1,12}', o['duration']):
+            die('--duration-ms must be a whole number of milliseconds')
+        o['duration'] = int(o['duration'])
+    if o['package'] is not None and not PACKAGE_RE.match(o['package']):
+        die(f'--package {o["package"]!r} is not a package name')
+    if o['version_code'] is not None and not re.fullmatch(r'\d{1,10}', o['version_code']):
+        die('--version-code must be a whole number')
+    return o
+
+
+def regular_file(path, what):
+    """A plain file (not a link, not a folder) or die."""
+    if os.path.islink(path):
+        die(f'{what} {path} is a symbolic link; give the real file')
+    if not os.path.isfile(path):
+        die(f'{what} {path} does not exist')
+    return os.path.abspath(path)
+
+
+# Files whose text would be copied into the drop folder (--log, --warnings-file, --errors-file) are build output.
+# Anything that looks like a key, a credentials file or a config folder is refused, so a slip never puts a secret
+# where CodeWorks shows it.
+SECRET_EXT = ('.jks', '.keystore', '.p12', '.pfx', '.pem', '.key', '.der', '.crt', '.properties', '.ini', '.json',
+              '.env', '.gpg', '.asc')
+SECRET_DIRS = ('/etc', os.path.expanduser('~/.config'), os.path.expanduser('~/.ssh'), os.path.expanduser('~/.gnupg'),
+               os.path.expanduser('~/.android'), os.path.expanduser('~/.gradle'), os.path.expanduser('~/android/gradle-home'))
+
+
+def text_input(path, what):
+    """A plain build-output text file (a log or a list of lines), never a key or a config file, or die."""
+    p = regular_file(path, what)
+    real = os.path.realpath(p)
+    name = os.path.basename(real).lower()
+    if name.endswith(SECRET_EXT) or name.startswith('.env') or 'keystore' in name or 'secret' in name:
+        die(f'{what} {path} does not look like a build log; refusing to copy it into the drop folder')
+    for d in SECRET_DIRS:
+        d = os.path.realpath(d)
+        if real == d or real.startswith(d + os.sep):
+            die(f'{what} {path} is under {d}; refusing to copy it into the drop folder')
+    return p
+
+
+def read_lines_file(path, what):
+    if not path:
+        return []
+    text_input(path, what)
+    out, seen = [], set()
+    with open(path, encoding='utf-8', errors='replace') as f:
+        for raw in f:
+            s = clean_line(raw)
+            if s and s not in seen:
+                seen.add(s)
+                out.append(s)
+            if len(out) >= MAX_LINES:
+                break
+    return out
+
+
+def variant_of(path):
+    """outputs/apk/free/debug/x.apk → freeDebug; else from the file name (…-release.apk → release)."""
+    parts = os.path.normpath(path).split(os.sep)
+    for i in range(len(parts) - 2, -1, -1):
+        if parts[i] in ('apk', 'bundle') and i > 0 and parts[i - 1] == 'outputs':
+            mid = [p for p in parts[i + 1:-1] if p]
+            if mid:
+                return mid[0] + ''.join(p[:1].upper() + p[1:] for p in mid[1:])
+            break
+    m = re.search(r'-(debug|release)(?:-(?:un)?signed)?\.(?:apk|aab)$', os.path.basename(path), re.I)
+    return m.group(1).lower() if m else 'unknown'
+
+
+def task_filters(tasks):
+    """assembleDebug → ('apk', 'debug', None); bundleRelease → ('aab', 'release', None); assemble → ('apk', None, None).
+    A module-qualified task keeps its module as a folder path: ':app:assembleDebug' → ('apk', 'debug', 'app'),
+    ':a:b:assembleDebug' → (…, 'a/b'), ':assembleDebug' → (…, '') for the root project. None = no filter."""
+    out = []
+    for t in tasks:
+        m = re.fullmatch(r'((?:[\w.-]*:)*)(assemble|bundle)(\w*)', t)
+        if m:
+            v = m.group(3)
+            prefix = m.group(1)
+            module = None
+            if prefix:
+                parts = prefix.split(':')[:-1]  # ':a:b:' → ['', 'a', 'b']; 'app:' → ['app']
+                if parts and parts[0] == '':
+                    parts = parts[1:]  # an absolute path starts at the root project
+                # '..', '.' or an empty step is no Gradle project: a module that matches no folder.
+                module = '/'.join(parts) if all(x not in ('', '.', '..') for x in parts) else '\0'
+            out.append(('apk' if m.group(2) == 'assemble' else 'aab', (v[:1].lower() + v[1:]) if v else None, module))
+    return out or None
+
+
+def module_of(project, path):
+    """The module folder (relative to the project, '' for the root) whose build/outputs holds this artifact."""
+    rel = os.path.relpath(path, project).split(os.sep)
+    for i in range(len(rel) - 2):
+        if rel[i] == 'build' and rel[i + 1] == 'outputs':
+            return '/'.join(rel[:i])
+    return None
+
+
+def module_dirs(project, filters):
+    """Module folders to search: every top-level folder for unqualified tasks, plus (or only) the modules the tasks name."""
+    named = sorted({f[2] for f in filters or [] if f[2] is not None and f[2] != '\0'})
+    dirs = []
+    if not filters or any(f[2] is None for f in filters):
+        try:
+            dirs = sorted(os.listdir(project))
+        except OSError as e:
+            die(f'cannot read {project}: {e.strerror}')
+    for mod in named:
+        if mod not in dirs:
+            dirs.append(mod)
+    return dirs
+
+
+def discover(project, tasks):
+    """APK/AAB files under DIR/<module>/build/outputs/{apk,bundle}, minus test APKs, filtered by the tasks that ran
+    (a module-qualified task such as :app:assembleDebug looks only in that module)."""
+    filters = task_filters(tasks)
+    found = []
+    for mod in module_dirs(project, filters):
+        steps = [x for x in mod.split('/') if x]
+        # No step of the module path may be a link, and it must stay inside the project.
+        if any(os.path.islink(os.path.join(project, *steps[:i + 1])) for i in range(len(steps))):
+            continue
+        base = os.path.join(project, *steps, 'build', 'outputs')
+        if os.path.islink(os.path.join(project, *steps, 'build')) or os.path.islink(base) or not os.path.isdir(base):
+            continue
+        if not os.path.realpath(base).startswith(project + os.sep):
+            continue
+        for sub, ext in (('apk', '.apk'), ('bundle', '.aab')):
+            top = os.path.join(base, sub)
+            if not os.path.isdir(top) or os.path.islink(top):
+                continue
+            for dirpath, dirnames, files in os.walk(top):
+                dirnames[:] = sorted(d for d in dirnames if d != 'androidTest' and not os.path.islink(os.path.join(dirpath, d)))
+                for fn in sorted(files):
+                    p = os.path.join(dirpath, fn)
+                    if fn.endswith(ext) and 'androidTest' not in fn and os.path.isfile(p) and not os.path.islink(p):
+                        found.append(p)
+    if filters:
+        def wanted(p):
+            kind = 'apk' if p.endswith('.apk') else 'aab'
+            v = variant_of(p).lower()
+            mod = module_of(project, p)
+            # assembleDebug makes every flavour's debug (freeDebug, paidDebug); assembleFree every build type of free.
+            return any(k == kind and (fm is None or fm == mod)
+                       and (fv is None or v == fv.lower() or v.endswith(fv.lower()) or v.startswith(fv.lower()))
+                       for k, fv, fm in filters)
+        found = [p for p in found if wanted(p)]
+    return found
+
+
+def badging(apk):
+    try:
+        r = subprocess.run([AAPT2, 'dump', 'badging', apk], capture_output=True, text=True, timeout=120)
+    except FileNotFoundError:
+        die(f'aapt2 not found at {AAPT2}')
+    except subprocess.TimeoutExpired:
+        die(f'aapt2 took too long on {apk}')
+    m = re.search(r"^package: name='([^']*)' versionCode='(\d*)' versionName='([^']*)'", r.stdout, re.M)
+    if r.returncode != 0 or not m:
+        why = clean_line(r.stderr or r.stdout)[:300]
+        die(f'aapt2 could not read {apk}{": " + why if why else ""}')
+    if not PACKAGE_RE.match(m.group(1)) or not m.group(2):
+        die(f'aapt2 gave an odd package/versionCode for {apk}')
+    return m.group(1), int(m.group(2)), clean_line(m.group(3))[:100]
+
+
+def from_build_files(project):
+    """applicationId/versionCode/versionName written as plain literals in the application module(s)' build file."""
+    ids, codes, names = set(), set(), set()
+    try:
+        modules = sorted(os.listdir(project))
+    except OSError:
+        return None, None, None
+    for mod in modules:
+        for fn in ('build.gradle.kts', 'build.gradle'):
+            p = os.path.join(project, mod, fn)
+            if os.path.islink(p) or not os.path.isfile(p):
+                continue
+            try:
+                with open(p, encoding='utf-8', errors='replace') as f:
+                    text = f.read(512 * 1024)
+            except OSError:
+                continue
+            if not re.search(r'com\.android\.application|android\.application\b|\bapplicationId\b', text):
+                continue
+            ids.update(re.findall(r'^\s*applicationId\s*=?\s*["\']([\w.]+)["\']\s*$', text, re.M))
+            codes.update(re.findall(r'^\s*versionCode\s*=?\s*(\d{1,10})\s*$', text, re.M))
+            names.update(re.findall(r'^\s*versionName\s*=?\s*["\']([^"\'\n]{1,100})["\']\s*$', text, re.M))
+    def one(s):
+        return next(iter(s)) if len(s) == 1 else None
+    pkg = one(ids)
+    return (pkg if pkg and PACKAGE_RE.match(pkg) else None), (int(one(codes)) if one(codes) else None), one(names)
+
+
+def from_drop_folder(project):
+    """(package, versionCode, versionName) of the app whose latest published build came from this project, if exactly one
+    did. Used only for a failed build that made nothing and whose build file does not state the package."""
+    root = os.path.abspath(APPS_ROOT)
+    if os.path.islink(root) or not os.path.isdir(root):
+        return None, None, None
+    hits = []
+    for pkg in sorted(os.listdir(root)):
+        app = os.path.join(root, pkg)
+        if not PACKAGE_RE.match(pkg) or os.path.islink(app) or not os.path.isdir(app):
+            continue
+        try:
+            lj = os.path.join(app, 'latest.json')
+            if os.path.islink(lj):
+                continue
+            with open(lj, encoding='utf-8') as f:
+                b = json.load(f).get('build')
+            if not isinstance(b, str) or not BUILD_RE.match(b):
+                continue
+            bj = os.path.join(app, 'builds', b, 'build.json')
+            if os.path.islink(os.path.join(app, 'builds')) or os.path.islink(os.path.join(app, 'builds', b)) or os.path.islink(bj):
+                continue
+            with open(bj, encoding='utf-8') as f:
+                info = json.load(f)
+        except (OSError, ValueError, AttributeError):
+            continue
+        if isinstance(info, dict) and info.get('project') == project and info.get('package') == pkg:
+            code = info.get('versionCode')
+            name = info.get('versionName')
+            hits.append((pkg, code if isinstance(code, int) and code >= 0 else None, name if isinstance(name, str) else None))
+    return hits[0] if len(hits) == 1 else (None, None, None)
+
+
+def git_commit(project):
+    try:
+        r = subprocess.run(['git', '-C', project, 'rev-parse', '--short=12', 'HEAD'], capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    c = r.stdout.strip()
+    return c if r.returncode == 0 and re.fullmatch(r'[0-9a-f]{7,40}', c) else None
+
+
+def write_json(path, data):
+    """Atomically: a temp file in the same folder, then rename over."""
+    d = os.path.dirname(path)
+    fd, tmp = tempfile.mkstemp(prefix='.tmp-', suffix='.json', dir=d)
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as f:
+            json.dump(data, f, indent=2)
+            f.write('\n')
+        os.chmod(tmp, 0o644)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def real_dir(path):
+    """Make (if needed) a plain folder; refuse links."""
+    if os.path.islink(path):
+        die(f'{path} is a symbolic link; the drop folder uses plain folders only')
+    os.makedirs(path, mode=0o755, exist_ok=True)
+    if not os.path.isdir(path):
+        die(f'{path} is not a folder')
+
+
+def newest_good_per_variant(builds, olds):
+    """Of the build folders (newest first), the newest ok one holding an APK of each variant. Pruning keeps these on top
+    of the newest 10, so a run of failed builds never deletes the last installable APK. An unreadable build.json is
+    not ok."""
+    keep, seen = set(), set()
+    for d in olds:
+        bj = os.path.join(builds, d, 'build.json')
+        try:
+            if os.path.islink(bj):
+                continue
+            with open(bj, encoding='utf-8') as f:
+                info = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(info, dict) or info.get('ok') is not True or not isinstance(info.get('artifacts'), list):
+            continue
+        for a in info['artifacts']:
+            if not isinstance(a, dict) or a.get('kind') != 'apk' or not isinstance(a.get('file'), str):
+                continue
+            v = str(a.get('variant') or 'unknown').lower()
+            if v not in seen and os.path.isfile(os.path.join(builds, d, os.path.basename(a['file']))):
+                seen.add(v)
+                keep.add(d)
+    return keep
+
+
+def main():
+    o = parse_args(sys.argv[1:])
+    project = os.path.realpath(o['project'])
+    if not os.path.isdir(project):
+        die(f'--project {o["project"]} is not a folder')
+    for key, what in (('log', '--log'), ('warnings', '--warnings-file'), ('errors', '--errors-file')):
+        if o[key]:
+            text_input(o[key], what)  # checked before anything is written
+
+    if o['artifacts']:
+        artifacts = []
+        for a in o['artifacts']:
+            if not re.search(r'\.(apk|aab)$', a):
+                die(f'{a}: only .apk and .aab files can be published')
+            artifacts.append(regular_file(a, 'artifact'))
+    elif o['ok'] is False:
+        artifacts = []  # a failed build's leftovers in build/outputs are from an earlier build: never publish them
+    else:
+        artifacts = discover(project, o['tasks'])
+    ok = o['ok'] if o['ok'] is not None else True
+    if ok and not artifacts:
+        die(f'no APK or AAB found under {project}/*/build/outputs'
+            + (f' for {" ".join(o["tasks"])}' if o['tasks'] else '') + '; name the files, or use --failed')
+    for a in artifacts:
+        with open(a, 'rb') as f:
+            if f.read(4) != ZIP_MAGIC:
+                die(f'{a} is not an APK/AAB (not a zip file)')
+
+    # Package and version: the APKs say it; otherwise the arguments, otherwise the build file.
+    pkg = code = name = None
+    for a in [x for x in artifacts if x.endswith('.apk')]:
+        p, c, n = badging(a)
+        if pkg is None:
+            pkg, code, name = p, c, n
+        elif p != pkg:
+            die(f'{os.path.basename(a)} is {p} but another APK is {pkg}; publish one app at a time (name the files)')
+    if pkg is not None:
+        if o['package'] and o['package'] != pkg:
+            die(f'--package {o["package"]} but the APK says {pkg}')
+    else:
+        bp, bc, bn = from_build_files(project) if not (o['package'] and o['version_code']) else (None, None, None)
+        pkg = o['package'] or bp
+        code = int(o['version_code']) if o['version_code'] else bc
+        name = o['version_name'] if o['version_name'] is not None else (bn if not o['package'] or o['package'] == bp else None)
+        if ok is False and not artifacts and not o['package']:
+            # A failed build that made nothing: the build file's applicationId lacks any applicationIdSuffix
+            # (com.ex.app vs the com.ex.app.debug its APKs say), so the app this project published last wins when it
+            # is that applicationId or a suffixed form of it. The build file alone only for a project never published.
+            dp, dc, dn = from_drop_folder(project)
+            if dp and (bp is None or dp == bp or dp.startswith(bp + '.')):
+                pkg = dp
+                if code is None:
+                    code = dc
+                if name is None:
+                    name = dn
+        elif ok is False and not artifacts and (not pkg or code is None):
+            # A failed build that made nothing: file it under the app this project published last time.
+            dp, dc, dn = from_drop_folder(project)
+            if dp and (not pkg or pkg == dp):
+                if not pkg:
+                    pkg, name = dp, (name if name is not None else dn)
+                if code is None:
+                    code = dc
+        if not pkg or code is None:
+            die('cannot tell the package and versionCode (no APK, and the build file does not state them plainly); '
+                'pass --package and --version-code')
+    name = clean_line(name or '')[:100]
+
+    root = os.path.abspath(APPS_ROOT)
+    real_dir(root)
+    app_dir = os.path.join(root, pkg)
+    real_dir(app_dir)
+    builds = os.path.join(app_dir, 'builds')
+    real_dir(builds)
+
+    tmp = tempfile.mkdtemp(prefix='.tmp-', dir=builds)
+    try:
+        os.chmod(tmp, 0o755)
+        entries, used = [], set()
+        for a in artifacts:
+            base = os.path.basename(a)
+            if base in used:  # two modules with the same file name: prefix the module
+                rel = os.path.relpath(a, project).split(os.sep)
+                base = f'{rel[0]}-{base}' if len(rel) > 1 and rel[0] != '..' else base
+                n = 2
+                while base in used:
+                    base = f'{n}-{os.path.basename(a)}'
+                    n += 1
+            used.add(base)
+            dest = os.path.join(tmp, base)
+            shutil.copyfile(a, dest, follow_symlinks=False)
+            os.chmod(dest, 0o644)
+            entries.append({'file': base, 'kind': 'apk' if base.endswith('.apk') else 'aab', 'variant': variant_of(a),
+                            'bytes': os.path.getsize(dest)})
+        if o['log']:
+            log = text_input(o['log'], '--log')
+            with open(log, 'rb') as f:
+                f.seek(0, os.SEEK_END)
+                size = f.tell()
+                f.seek(max(0, size - 8 * 1024 * 1024))
+                lines = f.read().decode('utf-8', errors='replace').splitlines()[-LOG_LINES:]
+            with open(os.path.join(tmp, 'gradle.log'), 'w', encoding='utf-8') as f:
+                f.write('\n'.join(lines) + ('\n' if lines else ''))
+            os.chmod(os.path.join(tmp, 'gradle.log'), 0o644)
+        build = {'package': pkg, 'versionCode': code, 'versionName': name, 'project': project}
+        commit = git_commit(project)
+        if commit:
+            build['commit'] = commit
+        build.update({'builtAt': datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds').replace('+00:00', 'Z'),
+                      'ok': ok, 'tasks': o['tasks']})
+        if o['duration'] is not None:
+            build['durationMs'] = o['duration']
+        build.update({'artifacts': entries, 'warnings': read_lines_file(o['warnings'], '--warnings-file'),
+                      'errors': read_lines_file(o['errors'], '--errors-file')})
+        write_json(os.path.join(tmp, 'build.json'), build)
+
+        # The folder appears complete in one rename; a folder of the same second waits for the next second.
+        for _ in range(10):
+            folder = f'{code}-{datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%S")}'
+            final = os.path.join(builds, folder)
+            if not os.path.lexists(final):
+                try:
+                    os.rename(tmp, final)
+                    break
+                except OSError as e:
+                    if e.errno not in (errno.EEXIST, errno.ENOTEMPTY):
+                        raise
+            time.sleep(1)
+        else:
+            die('could not find a free build folder name')
+    except BaseException:
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise
+
+    write_json(os.path.join(app_dir, 'latest.json'), {'build': folder})
+
+    # Leftovers of an interrupted publish (a day old), then keep the newest 10 builds (by the time in the folder name).
+    for d in os.listdir(builds):
+        p = os.path.join(builds, d)
+        if d.startswith('.tmp-') and not os.path.islink(p) and os.path.isdir(p) and time.time() - os.path.getmtime(p) > 86400:
+            shutil.rmtree(p, ignore_errors=True)
+    olds = sorted((d for d in os.listdir(builds) if BUILD_RE.match(d) and not os.path.islink(os.path.join(builds, d))
+                   and os.path.isdir(os.path.join(builds, d))), key=lambda d: (d.split('-', 1)[1], d), reverse=True)
+    if len(olds) > KEEP:
+        keep = {folder} | newest_good_per_variant(builds, olds)
+        for d in olds[KEEP:]:
+            if d not in keep:
+                shutil.rmtree(os.path.join(builds, d), ignore_errors=True)
+
+    print(final)
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except KeyboardInterrupt:
+        sys.exit(130)

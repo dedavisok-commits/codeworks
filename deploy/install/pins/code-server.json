@@ -1,0 +1,197 @@
+{
+  "codeServer": {
+    "version": "4.144.0",
+    "deb": {
+      "url": "https://github.com/coder/code-server/releases/download/v4.144.0/code-server_4.144.0_amd64.deb",
+      "sha256": "45f5533b502edac68b7eb09c5cec44fd281f80264af9a87fde0bfb2c5e190615"
+    },
+    "licence": "MIT",
+    "copyright": "Copyright (c) 2019 Coder Technologies Inc.",
+    "home": "https://github.com/coder/code-server"
+  },
+  "extensions": [
+    {
+      "id": "ms-python.python",
+      "name": "Python",
+      "what": "Runs and tests Python code: picks the Python interpreter, runs files in the terminal, finds tests, and is the base the Python debugger needs.",
+      "version": "2026.4.0",
+      "platform": null,
+      "url": "https://open-vsx.org/api/ms-python/python/2026.4.0/file/ms-python.python-2026.4.0.vsix",
+      "sha256": "232aeafb01f069824fdd92d3e628c1c442bbcfa1d3cc945ff97076340bb2b4a6",
+      "licence": "MIT",
+      "publisher": "ms-python (uploaded to Open VSX by the open-vsx mirror account, not by Microsoft)",
+      "publisherVerified": true,
+      "preinstall": true,
+      "dependsOn": [],
+      "checked": {
+        "on": "2026-10-30",
+        "notes": "MIT, Copyright (c) Microsoft Corporation. Built from the open-source repo by Open VSX's mirror. Its extension pack names Pylance (proprietary, refused, not on Open VSX) and Python Environments (left off); with no gallery neither is fetched. Telemetry and experiments obey telemetry.telemetryLevel off. Installs cleanly without a gallery."
+      }
+    },
+    {
+      "id": "ms-python.debugpy",
+      "name": "Python Debugger",
+      "what": "Debugs Python programs: breakpoints, stepping, variables and the debug console.",
+      "version": "2026.6.0",
+      "platform": "linux-x64",
+      "url": "https://open-vsx.org/api/ms-python/debugpy/linux-x64/2026.6.0/file/ms-python.debugpy-2026.6.0@linux-x64.vsix",
+      "sha256": "c7744af4bf72978f5792624a71c80e2b622a1118574fada3a903d70ac03d5bca",
+      "licence": "MIT",
+      "publisher": "ms-python (uploaded to Open VSX by the open-vsx mirror account, not by Microsoft)",
+      "publisherVerified": true,
+      "preinstall": true,
+      "dependsOn": [
+        "ms-python.python"
+      ],
+      "checked": {
+        "on": "2026-10-30",
+        "notes": "MIT, Copyright (c) Microsoft Corporation; bundles debugpy 1.8.20 (MIT) with pydevd (EPL-1.0), notices in bundled/libs/debugpy/ThirdPartyNotices.txt. No run-time downloads. Needs ms-python.python installed first (the CLI does not enforce it without a gallery)."
+      }
+    },
+    {
+      "id": "detachhead.basedpyright",
+      "name": "BasedPyright",
+      "what": "Python code help: completions, go to definition, hover info and type checking, from the open-source BasedPyright language server.",
+      "version": "1.40.2",
+      "platform": null,
+      "url": "https://open-vsx.org/api/detachhead/basedpyright/1.40.2/file/detachhead.basedpyright-1.40.2.vsix",
+      "sha256": "9c87b0b992714ca2f9298cb7e98bda621612f0ee96121a8e77ee7fcccce2f351",
+      "licence": "MIT",
+      "publisher": "detachhead (published by DetachHead, the project's author)",
+      "publisherVerified": true,
+      "preinstall": true,
+      "dependsOn": [],
+      "checked": {
+        "on": "2026-10-30",
+        "notes": "MIT, Copyright (c) Microsoft Corporation (Pyright, which BasedPyright forks). Language server bundled (dist/server.js); no run-time downloads, no telemetry code found."
+      }
+    },
+    {
+      "id": "llvm-vs-code-extensions.vscode-clangd",
+      "name": "clangd",
+      "what": "C and C++ code help: completions, errors as you type, go to definition and refactoring, from the clangd language server.",
+      "version": "0.6.0",
+      "platform": null,
+      "url": "https://open-vsx.org/api/llvm-vs-code-extensions/vscode-clangd/0.6.0/file/llvm-vs-code-extensions.vscode-clangd-0.6.0.vsix",
+      "sha256": "32030694fa6c0ef438f4e4219f84677cd32f603c7faa4c71a283efc1f5b51751",
+      "licence": "MIT",
+      "publisher": "llvm-vs-code-extensions (published by sam-mccall, an LLVM clangd maintainer)",
+      "publisherVerified": true,
+      "preinstall": true,
+      "dependsOn": [],
+      "checked": {
+        "on": "2026-10-30",
+        "notes": "MIT, Copyright (c) 2019 The LLVM Developers. Uses the clangd program on PATH; if none is found it offers to download clangd from github.com/clangd/clangd releases (no checksum), so the install tool installs Ubuntu's clangd. No telemetry."
+      }
+    },
+    {
+      "id": "vadimcn.vscode-lldb",
+      "name": "CodeLLDB",
+      "what": "Debugs C, C++ and Rust programs with LLDB: breakpoints, stepping, variables, memory and disassembly.",
+      "version": "1.12.3",
+      "platform": "linux-x64",
+      "url": "https://github.com/vadimcn/codelldb/releases/download/v1.12.3/codelldb-linux-x64.vsix",
+      "sha256": "1cd7f386598022b51a5b93b9ffa23e812b23f519cfe1833384ec4bef4bfd1be1",
+      "licence": "MIT",
+      "publisher": "vadimcn (Vadim Chugunov, the author; Open VSX namespace verified; this package from his own GitHub releases)",
+      "publisherVerified": true,
+      "preinstall": true,
+      "dependsOn": [],
+      "checked": {
+        "on": "2026-10-30",
+        "notes": "MIT, Copyright (c) 2016 Vadim Chugunov. Bundles LLDB (Apache-2.0 WITH LLVM-exception) and a Python 3.12 runtime (PSF-2.0). Pinned to the author's linux-x64 package from his GitHub releases (Open VSX has only a stub that would download this same file at first start with no checksum); checked sha256, nothing downloaded at run time. No telemetry."
+      }
+    },
+    {
+      "id": "xdebug.php-debug",
+      "name": "PHP Debug",
+      "what": "Debugs PHP with Xdebug: breakpoints, stepping, variables and the debug console, for scripts and web pages.",
+      "version": "1.40.2",
+      "platform": null,
+      "url": "https://open-vsx.org/api/xdebug/php-debug/1.40.2/file/xdebug.php-debug-1.40.2.vsix",
+      "sha256": "17631993fe800083a2fc89a6782c8bf58a79603ad201ddff60d9b59ba2345d5f",
+      "licence": "MIT",
+      "publisher": "xdebug (published by zobo, Damjan Cvetko, the maintainer)",
+      "publisherVerified": true,
+      "preinstall": true,
+      "dependsOn": [],
+      "checked": {
+        "on": "2026-10-30",
+        "notes": "MIT, Copyright (c) 2016-2018 Felix Frederick Becker. No run-time downloads, no telemetry. Needs the php-xdebug package on the server to stop at breakpoints."
+      }
+    },
+    {
+      "id": "phpactor.vscode-phpactor",
+      "name": "Phpactor",
+      "what": "PHP language help: completions, go to definition, find references, hover, rename and diagnostics, from the Phpactor language server running on the server's own PHP.",
+      "version": "1.7.9",
+      "platform": null,
+      "url": "https://open-vsx.org/api/phpactor/vscode-phpactor/1.7.9/file/phpactor.vscode-phpactor-1.7.9.vsix",
+      "sha256": "c5679f3f1f82e71e8b6b712c4e49c6dd6d5699b9ac5a4b4a3941bd3ea9017d89",
+      "licence": "MIT",
+      "publisher": "phpactor (namespace verified; uploaded by zobo, Damjan Cvetko, who also maintains xdebug.php-debug)",
+      "publisherVerified": true,
+      "preinstall": true,
+      "dependsOn": [],
+      "checked": {
+        "on": "2026-10-30",
+        "notes": "MIT, by the Phpactor project. Bundles the Phpactor language server 2026.10.07.0 (MIT, the Phpactor project) as PHP source in vendor/ (composer), no phar, no run-time downloads. Bundled packages are MIT, BSD-3-Clause (phly-event-dispatcher, sebastian/diff, twig) and Apache-2.0 (jetbrains/phpstorm-stubs); vscode-languageclient and friends MIT (Microsoft). dantleech/argument-resolver 1.1.0 and dantleech/invoke 2.0.0 declare MIT in composer.json but ship no licence file (none upstream either). Needs PHP >= 8.2 CLI with mbstring and posix on the server (Ubuntu php-cli, php-mbstring); spawns `php vendor/phpactor/phpactor/bin/phpactor language-server` over stdio. Windows-only helper exes (amphp ProcessWrapper, symfony hiddeninput) are unused on Linux. Optional phpstan/psalm/php-cs-fixer linters are off unless configured. Static scan not applicable (5135 files); grep of out/*.js found only the Windows-only spawn and 127.0.0.1. Installs cleanly into code-server 4.144.0 with no gallery."
+      }
+    },
+    {
+      "id": "waderyan.gitblame",
+      "name": "Git Blame",
+      "what": "Shows who last changed the line you are on and when, in the status bar; click it to see the commit message, open git show for that commit in a terminal, or copy the commit's hash or web link.",
+      "version": "14.0.0",
+      "platform": null,
+      "url": "https://open-vsx.org/api/waderyan/gitblame/14.0.0/file/waderyan.gitblame-14.0.0.vsix",
+      "sha256": "f3debf4ea302ea81d941ef74077a1980b889f72f90b5c275141af082ac166d6b",
+      "licence": "MIT",
+      "publisher": "waderyan (namespace verified on Open VSX; published by the current maintainer Sertion / Albin Jacobsson; source github.com/Sertion/vscode-gitblame)",
+      "publisherVerified": true,
+      "preinstall": false,
+      "dependsOn": [],
+      "checked": {
+        "on": "2026-10-30",
+        "notes": "MIT, Copyright (c) 2015 Wade Anderson (LICENSE.txt in the VSIX). Published 2026-10-19T21:52Z; engines.vscode >=1.138.0 accepts 1.144.0. sha256 matches Open VSX .sha256. ESM extension (type: module, main ./out/index.js), 23 small esbuild chunks, no runtime dependencies, no node_modules. Every code file read. It runs git only through execFile and spawn with argument arrays (blame --incremental, rev-parse, config, ls-files, symbolic-ref, ls-remote --get-url), using vscode.git's git path, then git.path, then git on PATH. Its git show command types 'git show [-w] <hash>; exit 0' into a new terminal only after checking the hash is HEAD or 40/64 hex characters. No telemetry, no HTTP client, no downloads, no account, no paid tier, no IPv4 addresses, no .ssh/.aws/.claude/credential paths. The only network action is opening the commit's web page (built from the git remote) with vscode.open when the user clicks Online or the Open tool URL action. Marks untrusted workspaces as unsupported, so it stays off in Restricted Mode. Inline blame text is off by default (the status bar is on). The package.json engines.node >=24.19.0 is not enforced by the editor; it relies on Node 22+ APIs (Promise.withResolvers, fs.promises.watch with recursive), which the Node bundled with code-server 4.144 should provide; not verified in a running code-server. Mods staticScan ran: programs = the two child_process imports above; environment = process.env passed to git with LC_ALL=C; network = only repository and badge URLs in package.json and readme.md; secrets, offLimits, downloads = 0; obscure = long minified lines plus the package icon."
+      }
+    },
+    {
+      "id": "anthropic.claude-code",
+      "name": "Claude Code",
+      "what": "Anthropic's Claude Code inside the editor: chat with Claude, see and accept its proposed edits. You install it yourself, under Anthropic's terms.",
+      "version": "2.1.309",
+      "platform": "linux-x64",
+      "url": "https://open-vsx.org/api/Anthropic/claude-code/linux-x64/2.1.309/file/Anthropic.claude-code-2.1.309@linux-x64.vsix",
+      "sha256": "fd2c304ad7bbfc76b1e6f6fc2275a79f241986f46c0aa330b74bef23d74e4dd7",
+      "licence": "LicenseRef-Anthropic-Proprietary",
+      "publisher": "Anthropic (published by igorkofman; Open VSX namespace verified)",
+      "publisherVerified": true,
+      "preinstall": false,
+      "dependsOn": [],
+      "checked": {
+        "on": "2026-10-30",
+        "notes": "Proprietary: (c) Anthropic PBC. All rights reserved; use subject to https://code.claude.com/docs/en/legal-and-compliance. Not shipped or preinstalled: listed only, the user installs it. Bundles the claude program (280 MB). Version 2.1.309 is the newest at least 7 days old."
+      }
+    },
+    {
+      "id": "codeworks.codeworks-editor",
+      "name": "CodeWorks editor add-on",
+      "what": "Lets the project's Claude session see the open file, the selection, errors and where the debugger stopped (built from this repo: extensions/codeworks-editor).",
+      "version": "0.1.0",
+      "platform": null,
+      "url": "",
+      "sha256": "",
+      "licence": "MIT",
+      "publisher": "CodeWorks",
+      "publisherVerified": false,
+      "preinstall": true,
+      "dependsOn": [],
+      "checked": {
+        "on": "2026-10-30",
+        "notes": "Our own code (MIT). Built by scripts/build-editor-extension.sh to extensions/codeworks-editor/build/codeworks-editor-0.1.0.vsix and shipped in the clean package at codeworks/extensions/codeworks-editor/build/. url and sha256 stay empty: the installer takes it from the CodeWorks package (docs/specs/code-window-claude.md section 7), and this version must be the built one (scripts/pack-clean.sh refuses otherwise)."
+      },
+      "slot": "repo"
+    }
+  ]
+}

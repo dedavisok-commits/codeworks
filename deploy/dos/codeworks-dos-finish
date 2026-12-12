@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# codeworks-dos-finish
+# Installed as /usr/local/sbin/codeworks-dos-finish (root). The admin's machine runs it over SSH as the last step of building a
+# client server (after the package and the Tunnel key are in).
+#
+# If the owner chose NOT to keep admin access, the first-start script left a marker (/var/lib/codeworks-dos/drop-admin):
+# the server joined Tailscale only so the package and the Tunnel key could be pushed. This script then takes the way in
+# away again: it removes the admin key from root's authorized_keys, closes the firewall rule for it and logs Tailscale
+# out. If there is no marker, admin access stays and nothing changes. Prints what it did.
+#
+# The SSH way in is taken away first and Tailscale last, because the connection this runs over goes down with Tailscale.
+set -euo pipefail
+
+STATE=/var/lib/codeworks-dos
+MARKER=$STATE/drop-admin
+ADMIN_KEY_FILE=$STATE/admin-key
+AUTH=/root/.ssh/authorized_keys
+
+say() { printf '%s\n' "$*"; }
+die() { printf 'codeworks-dos-finish: %s\n' "$*" >&2; exit 1; }
+
+[ "$(id -u)" = 0 ] || die "run this as root."
+
+if [ ! -e "$MARKER" ]; then
+  say "Admin access was kept, so nothing was changed."
+  exit 0
+fi
+
+# 1. Remove the admin key (the exact line the first-start script added), if it is there.
+if [ -f "$ADMIN_KEY_FILE" ] && [ -f "$AUTH" ]; then
+  KEY="$(cat "$ADMIN_KEY_FILE")"
+  TMP="$(mktemp /root/.ssh/.authorized_keys.XXXXXX)"
+  # grep -v exits 1 when it removes every line, which is fine here.
+  grep -vxF -- "$KEY" "$AUTH" > "$TMP" || true
+  chmod 0600 "$TMP"
+  mv -f "$TMP" "$AUTH"
+  say "Removed the admin key from root's authorized keys."
+else
+  say "The admin key was not found in root's authorized keys (already gone)."
+fi
+rm -f "$ADMIN_KEY_FILE"
+
+# 2. Close the firewall rule for SSH over Tailscale.
+if command -v ufw >/dev/null 2>&1; then
+  ufw --force delete allow in on tailscale0 to any port 22 proto tcp >/dev/null 2>&1 || true
+  say "Closed the firewall rule for SSH over Tailscale."
+fi
+
+# 3. Leave Tailscale (last; this ends the connection this script may be running over).
+rm -f "$MARKER"
+if command -v tailscale >/dev/null 2>&1; then
+  say "Logging out of Tailscale. Admin access is now gone."
+  tailscale logout >/dev/null 2>&1 || true
+else
+  say "Tailscale is not installed; admin access is now gone."
+fi

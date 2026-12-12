@@ -1,0 +1,18 @@
+# CodeWorks app port, held by systemd (a client server's copy of the home setup's unit). Installed to
+# /etc/systemd/system/codeworks-app.socket by the first-start script.
+# systemd (root) listens on 127.0.0.1:7600 from boot and hands the socket to codeworks.service, so the port is never free
+# while CodeWorks restarts (every update, and RestartSec after a crash): no other account on the server can take it and
+# receive what Apache relays. A request that comes in while CodeWorks restarts waits in the socket's queue and is
+# answered by the new process.
+# Restart codeworks.service, never this unit: restarting a socket closes the port for a moment, and CodeWorks with it.
+[Unit]
+Description=CodeWorks app port (127.0.0.1:7600)
+
+[Socket]
+ListenStream=127.0.0.1:7600
+# The server finds its socket by this name.
+FileDescriptorName=app
+Service=codeworks.service
+
+[Install]
+WantedBy=sockets.target

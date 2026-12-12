@@ -1,0 +1,19 @@
+/* Line comments on the diff (web/src/features/diff-comments/). */
+.cw-dc { display: flex; flex-direction: column; gap: 4px; padding: 4px 8px; border-bottom: 1px solid var(--border, #333); }
+.cw-dc-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.cw-dc-row .grow { flex: 1; min-width: 0; }
+.cw-dc-hint { font-size: 12px; }
+.cw-dc-draftbox textarea { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; }
+.cw-dc-quote { opacity: 0.8; }
+.cw-dc-bar { display: flex; flex-direction: column; gap: 4px; }
+.cw-dc-list { list-style: none; margin: 0; padding: 0 0 0 18px; max-height: 160px; overflow: auto; font-size: 12px; }
+.cw-dc-list li { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.cw-dc-note { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cw-dc-older { color: #f0b400; font-size: 11px; border: 1px solid #f0b400; border-radius: 3px; padding: 0 3px; white-space: nowrap; }
+.cw-dc-preview { white-space: pre-wrap; overflow-wrap: anywhere; max-height: calc(50dvh / var(--cw-scale, 1)); overflow: auto; font-size: 12px; margin: 0; padding: 8px; background: rgba(127, 127, 127, 0.12); }
+/* Inside the diff editor (Monaco's own elements). */
+.monaco-editor .line-numbers.cw-dc-plus { cursor: pointer; color: #4fc3f7 !important; }
+.monaco-editor .line-numbers.cw-dc-plus::before { content: '+'; position: absolute; left: 2px; font-weight: bold; }
+.monaco-editor .line-numbers.cw-dc-has { color: #f0b400 !important; font-weight: bold; }
+.monaco-editor .cw-dc-line { background: rgba(240, 180, 0, 0.14); }
+.monaco-editor .cw-dc-draft { background: rgba(79, 195, 247, 0.18); }

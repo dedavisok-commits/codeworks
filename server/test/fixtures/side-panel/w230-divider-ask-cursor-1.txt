@@ -1,0 +1,61 @@
+                                                                                                                                            │                                                                                       ✕
+ ▐▛███▛█▄╱✦  Claude Code v2.1.311                                                                                                           │7 files changed +3
+▝▜██████▘    Haiku 5.5 · Claude Pro                                                                                                         │
+ ▝▝   ▝▝     /home/dev/test/askfix-panel-1234567                                                                                            │f1.txt                                                                                +1
+                                                                                                                                            │f2.txt                                                                                +1
+                                                                                                                                            │f3.txt                                                                                +1
+❯ /diff                                                                                                                                     │g4.txt
+  ⎿  Diff panel shown                                                                                                                       │g5.txt
+                                                                                                                                            │g6.txt
+❯ Testing a UI. Do nothing else: call the AskUserQuestion tool exactly once with exactly this input JSON, then after the answer comes back  │g7.txt
+  reply with just the word done. Input: {"questions":[{"question":"Two flashcard sets in the Thai class play audio by their first speaker.  │
+  It sometimes skips the final word while the Korean decks already have the clean take. What do you want?","header":"Thai                   │────────────────────────────────────────────────────────────────────────────────────────
+  clip","multiSelect":false,"options":[{"label":"Leave it (Recommended)","description":"Nothing to do. The set plays out loud, and most of  │f1.txt                                                                           [ ask ]
+  your learners will not mind that little slip but one is a partial match to what the app currently says."},{"label":"Record the clip       │────────────────────────────────────────────────────────────────────────────────────────
+  again","description":"I contact the voice-actors, record new soundtracks and trim each track of leading air; you check the spectrograms,  │ 1  line 1
+  listen for clipping and pick a single volume-setting once so levels sync. Then phones refresh all lessons a day later"}]}]}               │ 2 +changed
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────│ 3
+ ☐ Thai clip                                                                                                                                │
+                                                                                                                                            │────────────────────────────────────────────────────────────────────────────────────────
+│ Two flashcard sets in the Thai class play audio by their first speaker. It sometimes skips the final word while the Korean decks already  │f2.txt                                                                           [ ask ]
+│ have the clean take. What do you want?                                                                                                    │────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                                                            │ 1  line 2
+❯ 1. Leave it (Recommended)                                                                                                                 │ 2 +changed
+     Nothing to do. The set plays out loud, and most of your learners will not mind that little slip but one is a partial match to what the │ 3
+     set currently says.                                                                                                                    │
+  2. Record the clip again                                                                                                                  │────────────────────────────────────────────────────────────────────────────────────────
+     I contact the voice-actors, record new soundtracks and trim each track of leading air; you check the spectrograms, listen for clipping │f3.txt                                                                           [ ask ]
+     and pick a single volume-setting once so levels sync. Then phones refresh all lessons a day later                                      │────────────────────────────────────────────────────────────────────────────────────────
+  3. Type something.                                                                                                                        │ 1  line 3
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────│ 2 +changed
+  4. Chat about this                                                                                                                        │
+                                                                                                                                            │────────────────────────────────────────────────────────────────────────────────────────
+Enter to select · ↑/↓ to navigate · Esc to cancel                                                                                           │g4.txt (untracked)
+                                                                                                                                            │────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                                                            │New file not yet staged.
+                                                                                                                                            │Run `git add :/g4.txt` to see line counts.
+                                                                                                                                            │
+                                                                                                                                            │────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                                                            │g5.txt (untracked)
+                                                                                                                                            │────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                                                            │New file not yet staged.
+                                                                                                                                            │Run `git add :/g5.txt` to see line counts.
+                                                                                                                                            │
+                                                                                                                                            │────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                                                            │g6.txt (untracked)
+                                                                                                                                            │────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                                                            │New file not yet staged.
+                                                                                                                                            │Run `git add :/g6.txt` to see line counts.
+                                                                                                                                            │
+                                                                                                                                            │────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                                                            │g7.txt (untracked)
+                                                                                                                                            │────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                                                            │New file not yet staged.
+                                                                                                                                            │Run `git add :/g7.txt` to see line counts.
+                                                                                                                                            │
+                                                                                                                                            │
+                                                                                                                                            │
+                                                                                                                                            │
+                                                                                                                                            │
+                                                                                                                                            │
+

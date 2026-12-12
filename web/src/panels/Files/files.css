@@ -1,0 +1,37 @@
+.files { display: flex; flex-direction: column; height: 100%; background: var(--bg-2); min-width: 0; }
+.files-main { flex: 1; display: flex; min-height: 0; }
+.files-side { width: 270px; min-width: 160px; max-width: 45%; border-right: 1px solid var(--border); display: flex; flex-direction: column; resize: horizontal; overflow: hidden; }
+.files-tabs { display: flex; border-bottom: 1px solid var(--border); }
+.files-tabs button { flex: 1; background: none; border: 0; border-bottom: 2px solid transparent; padding: 7px 4px; cursor: pointer; color: var(--fg-2); }
+.files-tabs button.on { color: var(--fg); border-bottom-color: var(--accent); font-weight: 600; }
+.files-list { flex: 1; overflow: auto; padding: 4px 0; font-size: 13px; }
+.files-row { display: flex; align-items: center; gap: 6px; padding: 2px 8px; cursor: pointer; white-space: nowrap; user-select: none; }
+.files-row:hover { background: var(--bg-hover); }
+.files-row.sel { background: var(--bg-3); box-shadow: inset 2px 0 var(--accent); }
+.files-row .caret { width: 12px; color: var(--fg-3); font-size: 10px; text-align: center; flex: none; }
+.files-row .sub { color: var(--fg-3); font-size: 11px; }
+.st { font: 700 11px var(--mono); width: 14px; text-align: center; flex: none; }
+.st.M { color: var(--needs); } .st.A, .st.q { color: var(--working); } .st.D { color: var(--error); } .st.R, .st.C { color: var(--done); }
+.files-view { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.files-head { display: flex; align-items: center; gap: 8px; padding: 5px 10px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.files-banner { padding: 7px 12px; font-size: 13px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.files-banner.warn { background: var(--needs-bg); color: var(--needs); border-bottom: 1px solid var(--needs); }
+.files-banner.info { background: var(--done-bg); color: var(--done); }
+.files-editor { flex: 1; min-height: 0; }
+.cw-line-hit { background: rgba(250, 204, 21, .25); }
+.files .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.files .seg button { background: var(--bg-3); border: 0; padding: 2px 8px; cursor: pointer; font-size: 12px; }
+.files .seg button.on { background: var(--accent); color: var(--accent-fg); }
+/* Restore points tab (RestorePoints.tsx) */
+.restore-head { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-bottom: 1px solid var(--border); font-size: 13px; }
+.restore-head .btn { align-self: flex-start; }
+.restore-switch { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.restore-refused { color: var(--needs); }
+.restore-pt { align-items: flex-start; padding-top: 4px; padding-bottom: 4px; white-space: normal; }
+.restore-pt.skipped { opacity: .6; cursor: default; }
+.restore-pt-body { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.restore-icon { width: 14px; text-align: center; flex: none; color: var(--fg-3); }
+.restore-files { flex: 1; min-height: 0; overflow: auto; font-size: 13px; padding: 4px 0; }
+.restore-files.short { flex: none; max-height: 40%; border-bottom: 1px solid var(--border); }
+.restore-files .grow { flex: 1; }
+.restore-confirm-list { max-height: calc(50dvh / var(--cw-scale, 1)); overflow: auto; margin: 8px 0; padding-left: 18px; font-size: 13px; overflow-wrap: anywhere; }

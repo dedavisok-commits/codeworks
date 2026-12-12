@@ -1,0 +1,5 @@
+label=Installing Opengrep for the Code check
+option=extras
+edition=both
+feature=code-check
+runner=standalone

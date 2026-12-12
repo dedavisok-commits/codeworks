@@ -1,0 +1,4 @@
+label=Installing PHP 8.5 and MariaDB
+option=lamp
+edition=both
+feature=

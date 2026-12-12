@@ -1,0 +1,9 @@
+{
+  "name": "codeworks-bridge",
+  "version": "0.1.0",
+  "description": "Connects a Claude Code session to CodeWorks: per-turn token usage and context fill, a status band, /cw-board and /cw-note, and the Ask AI question list",
+  "types": "./types/index.d.ts",
+  "author": {
+    "name": "CodeWorks"
+  }
+}

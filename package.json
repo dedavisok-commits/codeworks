@@ -1,0 +1,28 @@
+{
+  "name": "codeworks",
+  "private": true,
+  "version": "3.1.0",
+  "license": "MIT",
+  "workspaces": [
+    "server",
+    "web"
+  ],
+  "scripts": {
+    "build": "npm run build -w web && npm run build -w server",
+    "check": "./scripts/check.sh",
+    "test": "npm test -w server && npm test -w web",
+    "e2e": "playwright test -c e2e/playwright.config.ts",
+    "help:check": "tsx scripts/help-check.ts",
+    "help:stamp": "tsx scripts/help-check.ts --stamp",
+    "notices": "tsx scripts/notices.ts",
+    "notices:check": "tsx scripts/notices.ts --check"
+  },
+  "overrides": {
+    "@types/react": "^18.3.31",
+    "@types/react-dom": "^18.3.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.64.0"
+  },
+  "type": "module"
+}

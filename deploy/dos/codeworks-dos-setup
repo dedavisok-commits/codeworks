@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# codeworks-dos-setup new-temp <user>   (the temporary password comes in on standard input)
+# codeworks-dos-setup status
+# Installed as /usr/local/sbin/codeworks-dos-setup (root). A thin door to CodeWorks' own setup tool, which runs as the
+# working user `dev` (it keeps its files in dev's home). The admin's machine uses it over SSH to hand the client a temporary
+# login for the Welcome page, and to ask whether setup is finished.
+#
+#   new-temp <user>  makes (or replaces) the temporary login. The password is read from standard input, one line, and
+#                    passed on the same way: never as an argument, so it is not in the process list.
+#   status           prints what the setup tool says (is setup finished, is a temporary login waiting).
+set -euo pipefail
+
+WORKUSER=dev
+CLI_PATH=/opt/codeworks/server/dist/cli/setup.js
+
+die() { printf 'codeworks-dos-setup: %s\n' "$*" >&2; exit 1; }
+usage() { die "usage: codeworks-dos-setup new-temp <user> (password on standard input) | status"; }
+
+[ "$(id -u)" = 0 ] || die "run this as root."
+[ -f "$CLI_PATH" ] || die "CodeWorks is not installed yet ($CLI_PATH is missing)."
+# /opt/codeworks is a symlink to the installed version: the tool is run by its real path, so its own "am I the program
+# being run" check matches (through the link it once did nothing and still exited 0).
+CLI="$(readlink -f "$CLI_PATH")"
+
+# Run the setup tool as dev with CodeWorks' own settings (the clean edition, dev's home folder).
+run_cli() {
+  (cd "/home/$WORKUSER" && exec sudo -H -u "$WORKUSER" env \
+    "PATH=/home/$WORKUSER/.npm-global/bin:/usr/local/bin:/usr/bin:/bin" CODEWORKS_EDITION=clean NODE_ENV=production \
+    node "$CLI" "$@")
+}
+
+case "${1:-}" in
+  new-temp)
+    USER_NAME="${2:-}"
+    [ -n "$USER_NAME" ] || usage
+    [ "$#" -eq 2 ] || usage
+    printf '%s' "$USER_NAME" | grep -Eq '^[A-Za-z0-9._-]{1,40}$' || die "the user name may only hold letters, digits, dot, dash and underscore."
+    [ ! -t 0 ] || die "give the temporary password on standard input (it is never taken as an argument)."
+    # Standard input goes straight through to the setup tool.
+    run_cli new-temp --user "$USER_NAME"
+    ;;
+  status)
+    [ "$#" -eq 1 ] || usage
+    run_cli status
+    ;;
+  *)
+    usage
+    ;;
+esac

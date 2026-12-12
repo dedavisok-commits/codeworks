@@ -1,0 +1,15 @@
+.set-wrap { display: grid; gap: 12px; max-width: 860px; margin: 0 auto; }
+.set-card h3 { margin: 0 0 4px; font-size: 15px; }
+.set-card > p.sub { margin: 0 0 10px; color: var(--fg-3); font-size: 12px; }
+.set-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 0; border-top: 1px solid var(--border); }
+.set-row:first-of-type { border-top: 0; }
+.set-row > label.lbl { min-width: 180px; font-weight: 600; font-size: 13px; }
+.set-err { color: var(--error); font-size: 12px; margin-top: 6px; }
+.set-ok { color: var(--working); font-size: 12px; margin-top: 6px; }
+.set-list { display: grid; gap: 6px; }
+.set-snip { display: grid; grid-template-columns: 150px 1fr auto; gap: 6px; align-items: start; }
+.set-snip textarea { min-height: 38px; resize: vertical; font-family: var(--mono); font-size: 12px; }
+@media (max-width: 700px) { .set-snip { grid-template-columns: 1fr; } .set-row > label.lbl { min-width: 100%; } }
+.set-guard { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border); }
+.set-guard h4 { margin: 0 0 4px; font-size: 13px; }
+.set-guard > p.sub { margin: 0 0 8px; color: var(--fg-3); font-size: 12px; }

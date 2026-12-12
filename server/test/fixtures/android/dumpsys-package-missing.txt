@@ -1,0 +1,7 @@
+Activity Resolver Table:
+
+Key Set Manager:
+
+Dexopt state:
+
+Compiler stats:

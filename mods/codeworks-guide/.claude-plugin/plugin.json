@@ -1,0 +1,5 @@
+{
+  "name": "cw-guide",
+  "version": "0.1.0",
+  "description": "CodeWorks' own Help as a skill: type /cw-guide:ask and a question. Made from the Help topics when CodeWorks is built; nothing here is written by hand."
+}

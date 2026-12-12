@@ -1,0 +1,6 @@
+<?php
+$stmt = $db->prepare("SELECT * FROM users WHERE id = ?");
+$stmt->execute([(int) $_GET['id']]);
+echo htmlspecialchars($_POST['name']);
+$h = password_hash($password, PASSWORD_DEFAULT);
+$data = json_decode($_COOKIE['data'], true);

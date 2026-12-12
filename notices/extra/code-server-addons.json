@@ -1,0 +1,235 @@
+[
+  {
+    "name": "Python (ms-python.python)",
+    "version": "2026.4.0",
+    "licence": "MIT AND Apache-2.0 AND PSF-2.0 AND LGPL-2.1-or-later",
+    "usedBy": "Code window add-on, preinstalled by the code-server install tool",
+    "homepage": "https://github.com/microsoft/vscode-python",
+    "copyright": [
+      "Copyright (c) Microsoft Corporation. All rights reserved.",
+      "Bundles the Jedi language server and Python libraries (jedi, jedi-language-server, parso, lsprotocol, attrs, cattrs, exceptiongroup, zipp, tomli, microvenv: MIT; pygls, importlib_metadata: Apache-2.0; packaging: Apache-2.0 OR BSD-2-Clause; typing_extensions: PSF-2.0; docstring_to_markdown: LGPL-2.1-or-later, shipped unmodified as Python source), each with its licence file below."
+    ],
+    "files": [
+      "code-server-addons/ms-python.python/LICENSE.txt",
+      "code-server-addons/ms-python.python/ThirdPartyNotices-Repository.txt",
+      "code-server-addons/ms-python.python/dist/extension.browser.js.LICENSE.txt",
+      "code-server-addons/ms-python.python/out/client/extension.js.LICENSE.txt",
+      "code-server-addons/ms-python.python/out/client/node_modules/node-stream-zip.js.LICENSE.txt",
+      "code-server-addons/ms-python.python/out/client/node_modules/xml2js.js.LICENSE.txt",
+      "code-server-addons/ms-python.python/out/client/plainExec.worker.js.LICENSE.txt",
+      "code-server-addons/ms-python.python/out/client/shellExec.worker.js.LICENSE.txt",
+      "code-server-addons/ms-python.python/python_files/lib/jedilsp/attrs-25.3.0.dist-info/licenses/LICENSE",
+      "code-server-addons/ms-python.python/python_files/lib/jedilsp/cattrs-25.2.0.dist-info/licenses/LICENSE",
+      "code-server-addons/ms-python.python/python_files/lib/jedilsp/docstring_to_markdown-0.17.dist-info/licenses/LICENSE",
+      "code-server-addons/ms-python.python/python_files/lib/jedilsp/exceptiongroup-1.3.0.dist-info/licenses/LICENSE",
+      "code-server-addons/ms-python.python/python_files/lib/jedilsp/importlib_metadata-8.7.0.dist-info/licenses/LICENSE",
+      "code-server-addons/ms-python.python/python_files/lib/jedilsp/jedi-0.19.2.dist-info/AUTHORS.txt",
+      "code-server-addons/ms-python.python/python_files/lib/jedilsp/jedi-0.19.2.dist-info/LICENSE.txt",
+      "code-server-addons/ms-python.python/python_files/lib/jedilsp/jedi_language_server-0.45.1.dist-info/LICENSE",
+      "code-server-addons/ms-python.python/python_files/lib/jedilsp/lsprotocol-2023.0.1.dist-info/LICENSE",
+      "code-server-addons/ms-python.python/python_files/lib/jedilsp/parso-0.8.5.dist-info/licenses/AUTHORS.txt",
+      "code-server-addons/ms-python.python/python_files/lib/jedilsp/parso-0.8.5.dist-info/licenses/LICENSE.txt",
+      "code-server-addons/ms-python.python/python_files/lib/jedilsp/pygls-1.3.1.dist-info/LICENSE.txt",
+      "code-server-addons/ms-python.python/python_files/lib/jedilsp/typing_extensions-4.15.0.dist-info/licenses/LICENSE",
+      "code-server-addons/ms-python.python/python_files/lib/jedilsp/zipp-3.23.0.dist-info/licenses/LICENSE",
+      "code-server-addons/ms-python.python/python_files/lib/python/importlib_metadata-8.7.1.dist-info/licenses/LICENSE",
+      "code-server-addons/ms-python.python/python_files/lib/python/microvenv-2025.0.dist-info/licenses/LICENSE",
+      "code-server-addons/ms-python.python/python_files/lib/python/packaging-26.0.dist-info/licenses/LICENSE",
+      "code-server-addons/ms-python.python/python_files/lib/python/packaging-26.0.dist-info/licenses/LICENSE.APACHE",
+      "code-server-addons/ms-python.python/python_files/lib/python/packaging-26.0.dist-info/licenses/LICENSE.BSD",
+      "code-server-addons/ms-python.python/python_files/lib/python/tomli-2.4.0.dist-info/licenses/LICENSE",
+      "code-server-addons/ms-python.python/python_files/lib/python/typing_extensions-4.15.0.dist-info/licenses/LICENSE",
+      "code-server-addons/ms-python.python/python_files/lib/python/zipp-3.21.0.dist-info/LICENSE"
+    ]
+  },
+  {
+    "name": "Python Debugger (ms-python.debugpy)",
+    "version": "2026.6.0",
+    "licence": "MIT AND EPL-1.0 AND (Apache-2.0 OR BSD-2-Clause)",
+    "usedBy": "Code window add-on, preinstalled by the code-server install tool",
+    "homepage": "https://github.com/microsoft/vscode-python-debugger",
+    "copyright": [
+      "Copyright (c) Microsoft Corporation.",
+      "Bundles debugpy 1.8.20 (MIT, Microsoft) with PyDev.Debugger (pydevd, Eclipse Public License 1.0, Copyright Brainwy Software Ltda.; its source is in the package) and packaging 24.2 (Apache-2.0 OR BSD-2-Clause, Copyright (c) Donald Stufft and individual contributors); see ThirdPartyNotices.txt."
+    ],
+    "files": [
+      "code-server-addons/ms-python.debugpy/LICENSE.txt",
+      "code-server-addons/ms-python.debugpy/bundled/libs/debugpy-1.8.20.dist-info/licenses/LICENSE",
+      "code-server-addons/ms-python.debugpy/bundled/libs/debugpy/ThirdPartyNotices.txt",
+      "code-server-addons/ms-python.debugpy/bundled/libs/packaging-24.2.dist-info/LICENSE",
+      "code-server-addons/ms-python.debugpy/bundled/libs/packaging-24.2.dist-info/LICENSE.APACHE",
+      "code-server-addons/ms-python.debugpy/bundled/libs/packaging-24.2.dist-info/LICENSE.BSD",
+      "code-server-addons/ms-python.debugpy/dist/extension.js.LICENSE.txt"
+    ]
+  },
+  {
+    "name": "BasedPyright (detachhead.basedpyright)",
+    "version": "1.40.2",
+    "licence": "MIT AND Apache-2.0",
+    "usedBy": "Code window add-on, preinstalled by the code-server install tool",
+    "homepage": "https://github.com/detachhead/basedpyright",
+    "copyright": [
+      "Pyright: Copyright (c) Microsoft Corporation. All rights reserved. (MIT; BasedPyright is DetachHead's fork)",
+      "typeshed stubs: Apache-2.0, with MIT parts Copyright (c) 2015 Jukka Lehtosalo and contributors."
+    ],
+    "files": [
+      "code-server-addons/detachhead.basedpyright/LICENSE.txt",
+      "code-server-addons/detachhead.basedpyright/typeshed-fallback/LICENSE"
+    ]
+  },
+  {
+    "name": "clangd (llvm-vs-code-extensions.vscode-clangd)",
+    "version": "0.6.0",
+    "licence": "MIT AND Apache-2.0 WITH LLVM-exception",
+    "usedBy": "Code window add-on, preinstalled by the code-server install tool",
+    "homepage": "https://github.com/clangd/vscode-clangd",
+    "copyright": [
+      "Copyright (c) 2019 The LLVM Developers",
+      "Bundles @clangd/install 0.1.20 (Apache-2.0 WITH LLVM-exception; licence text below) and vscode-languageclient, node-fetch, unzipper, bluebird, fs-extra, readdirp (MIT), graceful-fs, semver, which, rimraf (ISC)."
+    ],
+    "files": [
+      "code-server-addons/llvm-vs-code-extensions.vscode-clangd/LICENSE.txt",
+      "code-server-addons/vadimcn.vscode-lldb/lldb/LICENSE.TXT"
+    ]
+  },
+  {
+    "name": "CodeLLDB (vadimcn.vscode-lldb)",
+    "version": "1.12.3",
+    "licence": "MIT AND Apache-2.0 WITH LLVM-exception AND PSF-2.0 AND Apache-2.0 AND MPL-2.0",
+    "usedBy": "Code window add-on, preinstalled by the code-server install tool (the author's linux-x64 package)",
+    "homepage": "https://github.com/vadimcn/codelldb",
+    "copyright": [
+      "Copyright (c) 2016 Vadim Chugunov",
+      "Bundles LLDB 22.1.8 from the LLVM Project (Apache-2.0 WITH LLVM-exception), a Python 3.12.7 runtime (Copyright (c) 2001 Python Software Foundation; PSF-2.0) with OpenSSL 3.0.15 (Apache-2.0), expat, libffi (MIT), bzip2, liblzma, and pip 24.1.2 (MIT, Copyright (c) 2008-present The pip developers) with its vendored packages (certifi: MPL-2.0; the rest MIT, BSD or Apache-2.0). The package carries no licence files; these were taken from each project's source at the matching tag."
+    ],
+    "files": [
+      "code-server-addons/vadimcn.vscode-lldb/LICENSE",
+      "code-server-addons/vadimcn.vscode-lldb/lldb/LICENSE.TXT",
+      "code-server-addons/vadimcn.vscode-lldb/openssl/LICENSE.txt",
+      "code-server-addons/vadimcn.vscode-lldb/pip/LICENSE.txt",
+      "code-server-addons/vadimcn.vscode-lldb/python/LICENSE"
+    ]
+  },
+  {
+    "name": "PHP Debug (xdebug.php-debug)",
+    "version": "1.40.2",
+    "licence": "MIT AND ISC AND BSD-2-Clause AND BlueOak-1.0.0",
+    "usedBy": "Code window add-on, preinstalled by the code-server install tool",
+    "homepage": "https://github.com/xdebug/vscode-php-debug",
+    "copyright": [
+      "Copyright (c) 2016-2018 Felix Frederick Becker",
+      "Bundles 17 npm packages (MIT, ISC, BSD-2-Clause dotenv, Blue Oak 1.0.0 minimatch), each with its licence file below."
+    ],
+    "files": [
+      "code-server-addons/xdebug.php-debug/LICENSE.txt",
+      "code-server-addons/xdebug.php-debug/node_modules/@vscode/debugadapter/License.txt",
+      "code-server-addons/xdebug.php-debug/node_modules/@vscode/debugprotocol/License.txt",
+      "code-server-addons/xdebug.php-debug/node_modules/@xmldom/xmldom/LICENSE",
+      "code-server-addons/xdebug.php-debug/node_modules/buffer-crc32/LICENSE",
+      "code-server-addons/xdebug.php-debug/node_modules/dotenv/LICENSE",
+      "code-server-addons/xdebug.php-debug/node_modules/file-url/license",
+      "code-server-addons/xdebug.php-debug/node_modules/iconv-lite/LICENSE",
+      "code-server-addons/xdebug.php-debug/node_modules/minimatch/LICENSE.md",
+      "code-server-addons/xdebug.php-debug/node_modules/minimatch/node_modules/balanced-match/LICENSE.md",
+      "code-server-addons/xdebug.php-debug/node_modules/minimatch/node_modules/brace-expansion/LICENSE",
+      "code-server-addons/xdebug.php-debug/node_modules/moment/LICENSE",
+      "code-server-addons/xdebug.php-debug/node_modules/relateurl/license",
+      "code-server-addons/xdebug.php-debug/node_modules/safer-buffer/LICENSE",
+      "code-server-addons/xdebug.php-debug/node_modules/semver/LICENSE",
+      "code-server-addons/xdebug.php-debug/node_modules/string-replace-async/license",
+      "code-server-addons/xdebug.php-debug/node_modules/which/LICENSE",
+      "code-server-addons/xdebug.php-debug/node_modules/which/node_modules/isexe/LICENSE"
+    ]
+  },
+  {
+    "name": "Phpactor (phpactor.vscode-phpactor)",
+    "version": "1.7.9",
+    "licence": "MIT AND BSD-3-Clause AND Apache-2.0",
+    "usedBy": "Code window add-on, preinstalled by the code-server install tool (proposed for the checked list)",
+    "homepage": "https://github.com/phpactor/vscode-phpactor",
+    "copyright": [
+      "Copyright (c) 2020 Daniel Leech",
+      "Bundles the Phpactor language server 2026.10.07.0 (MIT, Copyright (c) 2018 Daniel Leech) and its PHP packages (MIT; BSD-3-Clause: phly-event-dispatcher, sebastian/diff, twig; Apache-2.0: jetbrains/phpstorm-stubs), each with its licence file below."
+    ],
+    "files": [
+      "code-server-addons/phpactor.vscode-phpactor/LICENSE.txt",
+      "code-server-addons/phpactor.vscode-phpactor/node_modules/semver/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/node_modules/vscode-jsonrpc/License.txt",
+      "code-server-addons/phpactor.vscode-phpactor/node_modules/vscode-jsonrpc/thirdpartynotices.txt",
+      "code-server-addons/phpactor.vscode-phpactor/node_modules/vscode-languageclient/License.txt",
+      "code-server-addons/phpactor.vscode-phpactor/node_modules/vscode-languageserver-protocol/License.txt",
+      "code-server-addons/phpactor.vscode-phpactor/node_modules/vscode-languageserver-protocol/thirdpartynotices.txt",
+      "code-server-addons/phpactor.vscode-phpactor/node_modules/vscode-languageserver-textdocument/License.txt",
+      "code-server-addons/phpactor.vscode-phpactor/node_modules/vscode-languageserver-textdocument/thirdpartynotices.txt",
+      "code-server-addons/phpactor.vscode-phpactor/node_modules/vscode-languageserver-types/License.txt",
+      "code-server-addons/phpactor.vscode-phpactor/node_modules/vscode-languageserver-types/thirdpartynotices.txt",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/amphp/amp/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/amphp/byte-stream/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/amphp/cache/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/amphp/dns/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/amphp/parser/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/amphp/process/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/amphp/serialization/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/amphp/socket/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/amphp/sync/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/amphp/windows-registry/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/brick/math/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/composer/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/composer/pcre/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/composer/semver/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/composer/xdebug-handler/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/dantleech/object-renderer/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/daverandom/libdns/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/dnoegel/php-xdg-base-dir/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/fidry/cpu-core-counter/LICENSE.md",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/jetbrains/phpstorm-stubs/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/kelunik/certificate/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/league/uri-parser/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/monolog/monolog/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/myclabs/deep-copy/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/phpactor/amp-fswatch/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/phpactor/class-to-file/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/phpactor/container/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/phpactor/language-server-protocol/LICENSE.md",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/phpactor/language-server/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/phpactor/map-resolver/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/phpactor/phly-event-dispatcher/LICENSE.md",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/phpactor/phpactor/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/phpactor/tolerant-php-parser/LICENSE.txt",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/phpactor/tolerant-php-parser/ThirdPartyNotices.txt",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/psr/container/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/psr/event-dispatcher/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/psr/log/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/ramsey/collection/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/ramsey/uuid/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/sebastian/diff/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/symfony/console/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/symfony/deprecation-contracts/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/symfony/filesystem/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/symfony/polyfill-ctype/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/symfony/polyfill-intl-grapheme/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/symfony/polyfill-intl-normalizer/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/symfony/polyfill-mbstring/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/symfony/process/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/symfony/service-contracts/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/symfony/string/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/symfony/yaml/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/twig/twig/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/webmozart/assert/LICENSE",
+      "code-server-addons/phpactor.vscode-phpactor/vendor/webmozart/glob/LICENSE"
+    ]
+  },
+  {
+    "name": "Git Blame (waderyan.gitblame)",
+    "version": "14.0.0",
+    "licence": "MIT",
+    "usedBy": "Code window add-on list (installed when the user presses Install; proposed for the list)",
+    "homepage": "https://github.com/Sertion/vscode-gitblame",
+    "copyright": [
+      "Copyright (c) 2015 Wade Anderson"
+    ],
+    "files": [
+      "code-server-addons/waderyan.gitblame/LICENSE.txt"
+    ]
+  }
+]

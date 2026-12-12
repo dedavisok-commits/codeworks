@@ -1,0 +1,17 @@
+Packages:
+  Package [org.zeta.app] (1a2b3c4):
+    appId=10301
+    versionCode=12 minSdk=24 targetSdk=34
+    versionName=2.1
+    flags=[ HAS_CODE ALLOW_CLEAR_USER_DATA ALLOW_BACKUP ]
+    timeStamp=2026-08-01 10:00:00
+    firstInstallTime=2026-08-01 10:00:01
+    lastUpdateTime=2026-08-01 10:00:01
+    installerPackageName=null
+    User 0: ceDataInode=200100 installed=true hidden=false suspended=false stopped=true notLaunched=false enabled=0 instant=false virtual=false
+      gids=[3003]
+
+Hidden system packages:
+  Package [org.zeta.app] (5d6e7f8):
+    versionCode=1
+    versionName=0.1

@@ -1,0 +1,5 @@
+system-excidle,com.android.providers.downloads,10045
+system-excidle,com.android.vending,10046
+system,com.google.android.gms,10146
+system,com.android.shell,2000
+user,com.whitelisted.app,10260

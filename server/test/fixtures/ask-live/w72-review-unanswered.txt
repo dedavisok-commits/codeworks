@@ -1,0 +1,40 @@
+❯ Same test, a new call: call the AskUserQuestion tool exactly once
+  with exactly this input JSON, then after the answers come back reply
+  with just the word done. Input: {"questions": [{"question": "Which
+  layout?", "header": "Layout", "multiSelect": false, "options":
+  [{"label": "Left", "description": "Sidebar left", "preview":
+  "+------+-------+\n| side | main  |\n+------+-------+"}, {"label":
+  "Right", "description": "Sidebar right", "preview":
+  "+-------+------+\n| main  | side |\n+-------+------+"}, {"label":
+  "Top", "description": "Bar on top", "preview": "+--------------+\n|
+    bar      |\n+--------------+\n|     main
+  |\n+--------------+"}]}, {"question": "Which color do you prefer?",
+  "header": "Color", "multiSelect": false, "options": [{"label": "Red",
+  "description": "Warm"}, {"label": "Green", "description": "Fresh"},
+  {"label": "Blue", "description": "Calm"}]}, {"question": "Which sides
+  do you want?", "header": "Sides", "multiSelect": true, "options":
+  [{"label": "Fries", "description": "Crispy"}, {"label": "Salad",
+  "description": "Green"}, {"label": "Soup", "description": "Hot"}]},
+  {"question": "Which theme?", "header": "Theme", "multiSelect": false,
+  "options": [{"label": "Dark", "description": "Dark theme",
+  "preview": "[#######]\n[#######]"}, {"label": "Light", "description":
+  "Light theme", "preview": "[       ]\n[       ]"}]}]}
+
+────────────────────────────────────────────────────────────────────────
+←  ☒ Layout  ☒ Color  ☐ Sides  ☒ Theme  ✔ Submit  →
+
+Review your answers
+
+⚠ You have not answered all questions
+
+ ● Which layout?
+   → Left
+ ● Which color do you prefer?
+   → teal green
+ ● Which theme?
+   → Light
+
+Ready to submit your answers?
+
+❯ 1. Submit answers
+  2. Cancel

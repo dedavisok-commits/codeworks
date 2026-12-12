@@ -1,0 +1,11 @@
+# Weekly renewal of the door's certificate (tailscale door only). Installed to /etc/systemd/system/ by the standalone installer.
+[Unit]
+Description=Weekly renewal of CodeWorks door certificate
+
+[Timer]
+OnCalendar=weekly
+RandomizedDelaySec=6h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

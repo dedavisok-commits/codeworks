@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- interactive-widget: an on-screen keyboard shrinks the page (Chrome on Android otherwise lays it over the bottom), so
+         the message box moves up above the keyboard on a tablet or phone. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="theme-color" content="#0f6cbd" />
+    <link rel="icon" href="/favicon.svg" />
+    <!-- crossorigin="use-credentials": Chrome fetches the manifest without cookies otherwise, and behind Cloudflare Access
+         (a clean server's Cloudflare door) a fetch without its sign-in cookie gets Access's login redirect, so Chrome sees
+         no manifest and never offers Install (installableApp.test.ts). -->
+    <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <title>CodeWorks</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

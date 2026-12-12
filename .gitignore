@@ -1,0 +1,21 @@
+node_modules
+dist/
+data/
+*.log
+.env
+.codeworks/
+test-results/
+playwright-report/
+server/coverage/
+.worktrees/
+dist-clean/
+
+# Third-party licence files copied word for word keep their package paths (node_modules/, dist/): never ignored.
+!notices/extra/**/node_modules/
+!notices/extra/**/dist/
+
+# Coders' throwaway files inside a worktree (run brief: scratch goes in .scratch/)
+.scratch/
+
+# TypeScript's incremental build record (web/tsconfig.json): made by every typecheck, never tracked
+*.tsbuildinfo

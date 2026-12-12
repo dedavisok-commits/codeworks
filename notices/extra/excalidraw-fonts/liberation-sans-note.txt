@@ -1,0 +1,13 @@
+Liberation Sans, version 1.05 (the file LiberationSans-Regular.woff2 in web/public/excalidraw-assets/fonts/Liberation).
+
+The font file says, word for word: "Digitized data `2007 Ascender Corporation. All rights reserved." and "Use of this
+Liberation font software is subject to the license agreement under which you accepted the Liberation font software."
+It names no licence beyond that. CodeWorks has it from Excalidraw's npm package, where the same file ships.
+
+The licence is not confirmed. The Liberation fonts before version 2 are understood to have been published under the
+GNU General Public License, version 2, with an exception for documents that embed the font, so CodeWorks treats this
+font that way, the strictest reading, and ships the GPL version 2 text below. The exception's own wording is not
+included here because it could not be checked. CodeWorks ships the font unmodified, as a separate file, only so the
+drawing boards (Excalidraw) can show and export text set in it.
+
+Liberation fonts from version 2 on are published under the SIL Open Font License 1.1 instead.

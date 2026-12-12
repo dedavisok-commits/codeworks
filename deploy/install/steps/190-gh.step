@@ -1,0 +1,4 @@
+label=Installing the GitHub command line (gh) for the Pull request strip
+option=extras
+edition=both
+feature=pull-requests

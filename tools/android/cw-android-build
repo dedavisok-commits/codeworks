@@ -1,0 +1,128 @@
+#!/usr/bin/env bash
+# cw-android-build: build an Android project with Gradle and hand the result to CodeWorks (the drop folder).
+#
+# Usage:
+#   cw-android-build --project DIR [--tasks "assembleDebug ..."] [--offline]
+#                    [--package PKG] [--version-code N] [--version-name NAME]   (only needed for an AAB-only build
+#                                                                               whose build file does not state them)
+#
+# Runs the project's own ./gradlew when it has one (with sh when it is not executable), else
+# ~/android/gradle-8.11.1/bin/gradle, with --no-daemon, ANDROID_HOME=~/android/sdk and
+# GRADLE_USER_HOME=~/android/gradle-home. The output is shown as it runs and kept in a temp log; the Kotlin
+# (w:/e), javac/aapt/lint (warning:/error) and Gradle ("FAILURE:", "What went wrong") lines are collected, then
+# cw-android-publish (beside this script) files the build under ~/android/apps/<package>/ with --ok or --failed.
+# The exit code is Gradle's. It never reads or changes signing files; Gradle does the signing the project configured.
+# Test hooks: CW_GRADLE (gradle when there is no ./gradlew), CW_ANDROID_HOME, CW_GRADLE_USER_HOME.
+set -uo pipefail
+
+me=cw-android-build
+die() { echo "$me: $*" >&2; exit 2; }
+
+project='' tasks='assembleDebug' offline=0
+pub_extra=()
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --project) [[ $# -ge 2 ]] || die "--project needs a folder"; project=$2; shift 2 ;;
+    --tasks) [[ $# -ge 2 ]] || die "--tasks needs a value"; tasks=$2; shift 2 ;;
+    --offline) offline=1; shift ;;
+    --package|--version-code|--version-name) [[ $# -ge 2 ]] || die "$1 needs a value"; pub_extra+=("$1" "$2"); shift 2 ;;
+    -h|--help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) die "unknown argument $1 (see --help)" ;;
+  esac
+done
+[[ -n $project ]] || die "--project DIR is required"
+[[ -d $project ]] || die "--project $project is not a folder"
+project=$(cd "$project" && pwd -P) || die "cannot open $project"
+
+read -ra task_list <<<"$tasks"
+[[ ${#task_list[@]} -gt 0 ]] || die "--tasks is empty"
+for t in "${task_list[@]}"; do
+  [[ $t =~ ^[A-Za-z0-9_:.][A-Za-z0-9_:.-]*$ ]] || die "not a Gradle task name: $t"
+done
+
+here=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd -P)
+publish="$here/cw-android-publish"
+[[ -x $publish ]] || die "cw-android-publish is missing beside this script ($publish)"
+
+# The project's own wrapper pins the Gradle its plugin needs: use it even when it lost its execute bit (an unzipped or
+# copied project often has a 644 gradlew); the box's Gradle only when there is no wrapper.
+if [[ -f $project/gradlew ]]; then
+  if [[ -x $project/gradlew ]]; then
+    gradle=("$project/gradlew")
+  else
+    gradle=(sh "$project/gradlew")
+    echo "$me: ./gradlew is not executable; running it with sh" >&2
+  fi
+else
+  gradle=("${CW_GRADLE:-/data/android/gradle-8.11.1/bin/gradle}")
+  [[ -x ${gradle[0]} ]] || die "Gradle not found at ${gradle[0]}"
+  echo "$me: no ./gradlew; using ${gradle[0]}" >&2
+fi
+cmd=("${gradle[@]}" --no-daemon)
+[[ $offline -eq 1 ]] && cmd+=(--offline)
+cmd+=("${task_list[@]}")
+
+work=$(mktemp -d "${TMPDIR:-/tmp}/cw-android-build.XXXXXX") || die "cannot make a temp folder"
+trap 'rm -rf "$work"' EXIT
+log="$work/gradle.log"
+
+echo "$me: ${cmd[*]} (in $project)" >&2
+# Milliseconds from bash's own clock: `date +%s%3N` cannot be trusted here (uutils date 0.10 on this box prints %3N
+# from the unpadded nanoseconds, so .045 s reads as 450 ms) and a negative --duration-ms makes publishing refuse.
+now_ms() { local t=${EPOCHREALTIME//[!0-9]/}; echo $(( 10#$t / 1000 )); }
+start=$(now_ms)
+(
+  cd "$project" &&
+  ANDROID_HOME="${CW_ANDROID_HOME:-/data/android/sdk}" GRADLE_USER_HOME="${CW_GRADLE_USER_HOME:-/data/android/gradle-home}" \
+    exec "${cmd[@]}" </dev/null
+) 2>&1 | tee "$log"
+code=${PIPESTATUS[0]}
+duration=$(( $(now_ms) - start ))
+(( duration >= 0 )) || duration=0  # the wall clock was set back during the build
+
+# Warnings and errors from the log (one per line, deduplicated, at most 200 of each; "What went wrong" blocks joined).
+python3 -I - "$log" "$work/warnings.txt" "$work/errors.txt" <<'PY'
+import re, sys
+log, wout, eout = sys.argv[1:4]
+ansi = re.compile(r'\x1b\[[0-9;?]*[A-Za-z]')
+loc = r'(?:\S[^:\n]*(?::\d+){1,2}:\s*)?'
+warn_re = re.compile(r'^(?:w: |' + loc + r'warning:\s)', re.I)
+err_re = re.compile(r'^(?:e: |FAILURE:|' + loc + r'error:\s)', re.I)
+warnings, errors = [], []
+def add(lst, s):
+    s = re.sub(r'[\x00-\x08\x0b-\x1f\x7f]', ' ', s).strip()[:1000]
+    if s and s not in lst and len(lst) < 200:
+        lst.append(s)
+with open(log, encoding='utf-8', errors='replace') as f:
+    lines = [ansi.sub('', l.rstrip('\r\n')) for l in f]
+i = 0
+while i < len(lines):
+    l = lines[i]
+    s = l.strip()
+    if s == '* What went wrong:':
+        block = []
+        i += 1
+        while i < len(lines) and lines[i].strip() and not lines[i].startswith('* '):
+            block.append(lines[i].strip())
+            i += 1
+        add(errors, 'What went wrong: ' + ' '.join(block))
+        continue
+    if err_re.match(l):
+        add(errors, s)
+    elif warn_re.match(l):
+        add(warnings, s)
+    i += 1
+for path, lst in ((wout, warnings), (eout, errors)):
+    with open(path, 'w', encoding='utf-8') as f:
+        f.write(''.join(x + '\n' for x in lst))
+PY
+[[ $? -eq 0 ]] || { : >"$work/warnings.txt"; : >"$work/errors.txt"; echo "$me: could not read the warnings/errors from the log" >&2; }
+
+if [[ $code -eq 0 ]]; then status=--ok; else status=--failed; fi
+if folder=$("$publish" --project "$project" "$status" --log "$log" --tasks "$tasks" --duration-ms "$duration" \
+    --warnings-file "$work/warnings.txt" --errors-file "$work/errors.txt" "${pub_extra[@]}"); then
+  echo "$me: build $([[ $code -eq 0 ]] && echo ok || echo FAILED), published to $folder" >&2
+else
+  echo "$me: build $([[ $code -eq 0 ]] && echo ok || echo FAILED), but publishing to the drop folder failed (see above)" >&2
+fi
+exit "$code"

@@ -1,0 +1,28 @@
+[
+  {
+    "id": "explain-variable",
+    "prompt": "Explain what a variable is.",
+    "maxTurns": 4,
+    "graders": [
+      {
+        "type": "tool_used",
+        "tool": "Skill"
+      },
+      {
+        "type": "regex",
+        "pattern": "variable"
+      }
+    ]
+  },
+  {
+    "id": "explain-loop",
+    "prompt": "Explain what a loop is.",
+    "maxTurns": 4,
+    "graders": [
+      {
+        "type": "regex",
+        "pattern": "loop"
+      }
+    ]
+  }
+]

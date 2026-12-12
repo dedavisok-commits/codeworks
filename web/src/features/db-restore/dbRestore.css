@@ -1,0 +1,15 @@
+/* Database restore points' parts of the Restore points tab (DatabaseCopies.tsx). */
+.dbr-copies { display: flex; flex-direction: column; gap: 4px; padding: 8px; border-bottom: 1px solid var(--border); font-size: 13px; }
+.dbr-copies .sub, .dbr-point .sub { color: var(--fg-3); }
+.dbr-list { margin: 0; padding-left: 18px; }
+.dbr-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.dbr-warn { color: var(--needs); }
+.dbr-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.dbr-form label { display: flex; flex-direction: column; gap: 3px; }
+.dbr-point { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--border); font-size: 13px; }
+.dbr-row { display: flex; align-items: center; gap: 8px; }
+.dbr-row .grow { flex: 1; min-width: 0; }
+.dbr-table { border-collapse: collapse; margin: 6px 0; font-size: 12px; }
+.dbr-table th, .dbr-table td { border: 1px solid var(--border); padding: 2px 8px; text-align: left; }
+.dbr-diff td { font-weight: 600; }
+.dbr-new { margin: 6px 0; display: flex; flex-direction: column; gap: 3px; }

@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# codeworks-dos-tunnel
+# Installed as /usr/local/sbin/codeworks-dos-tunnel (root).
+# Hands this server its Cloudflare Tunnel key and starts the Tunnel program. The admin's machine sends the key over SSH, on
+# standard input. It is never given as an argument (that would show in the process list) and never written anywhere but
+# a file only root can read.
+#
+#   printf '%s\n' "$TOKEN" | ssh root@server codeworks-dos-tunnel
+#
+# The Tunnel program (cloudflared) then dials OUT to Cloudflare, and Cloudflare sends this server's two addresses down
+# that line to Apache on 127.0.0.1. Nothing dials in.
+set -euo pipefail
+
+ENV_DIR=/etc/cloudflared
+ENV_FILE=$ENV_DIR/codeworks.env
+UNIT=codeworks-cloudflared.service
+
+say() { printf '%s\n' "$*"; }
+die() { printf 'codeworks-dos-tunnel: %s\n' "$*" >&2; exit 1; }
+
+[ "$(id -u)" = 0 ] || die "run this as root."
+[ ! -t 0 ] || die "give the Tunnel key on standard input (it is never taken as an argument)."
+[ -f "/etc/systemd/system/$UNIT" ] || die "the Tunnel service file is missing (the first-start script installs it)."
+command -v cloudflared >/dev/null 2>&1 || die "cloudflared is not installed (the first-start script installs it)."
+
+# The key is one line of letters, digits and + / = _ - . (Cloudflare's tokens are base64 text).
+IFS= read -r TOKEN || true
+TOKEN="${TOKEN%$'\r'}"
+[ -n "$TOKEN" ] || die "nothing came in on standard input; the Tunnel key is empty."
+if ! printf '%s' "$TOKEN" | grep -Eq '^[A-Za-z0-9+/=_.-]{40,4000}$'; then
+  die "that does not look like a Cloudflare Tunnel key (wrong characters or length)."
+fi
+
+# Store it where only root can read it, in the form systemd's EnvironmentFile wants. printf is part of the shell, so the
+# key is not on any command line.
+umask 077
+install -d -m 0700 -o root -g root "$ENV_DIR"
+TMP="$(mktemp "$ENV_DIR/.codeworks.env.XXXXXX")"
+printf 'TUNNEL_TOKEN=%s\n' "$TOKEN" > "$TMP"
+chmod 0600 "$TMP"
+chown root:root "$TMP"
+mv -f "$TMP" "$ENV_FILE"
+unset TOKEN
+say "Stored the Tunnel key in $ENV_FILE (readable by root only)."
+
+systemctl daemon-reload
+systemctl enable "$UNIT" >/dev/null 2>&1
+# restart, so a changed key (a new Tunnel) is picked up as well as a first one
+systemctl restart "$UNIT"
+
+# Give it a few seconds to stay up (a wrong key makes it stop at once).
+for _ in 1 2 3 4 5 6 7 8; do
+  sleep 1
+  systemctl is-active --quiet "$UNIT" || break
+done
+if systemctl is-active --quiet "$UNIT"; then
+  say "The Tunnel program is running; this server's addresses go live as soon as it has connected to Cloudflare."
+else
+  journalctl -u "$UNIT" -n 15 --no-pager >&2 || true
+  die "the Tunnel program stopped right after starting (see the lines above); the key may be wrong."
+fi

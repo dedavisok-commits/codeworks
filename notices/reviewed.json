@@ -1,0 +1,51 @@
+[
+  {
+    "name": "@novnc/novnc",
+    "licence": "MPL-2.0",
+    "reason": "MPL 2.0 is file-level copyleft: it asks that the MPL files' source stays available and that changes to those files are published. CodeWorks uses noVNC unmodified from its published npm package (which is its source), ships its licence and notices, and says where its source is (its home page). The HTML, CSS and image files carry permissive licences, as its LICENSE.txt says.",
+    "by": "Claude (Opus), not a lawyer",
+    "on": "2026-10-30"
+  },
+  {
+    "name": "Liberation Sans (font)",
+    "licence": "GPL-2.0-only WITH Font-exception-2.0",
+    "reason": "The strictest reading of an unverified licence: the font file names no licence of its own, and Liberation fonts before version 2 are remembered, not confirmed, to be GPL 2 with a font exception. It ships unmodified as a separate file the drawing boards load, so it does not reach CodeWorks' own code; the GPL 2 text goes with it. Its exception's own wording is not in hand. Better: replace it with Liberation Sans 2.x, which is under the SIL Open Font License, and drop this entry.",
+    "by": "Claude (Opus), not a lawyer; open legal questions are for a lawyer",
+    "on": "2026-10-30"
+  },
+  {
+    "name": "Cascadia Code (font)",
+    "licence": "LicenseRef-Microsoft-Font-OFL-based",
+    "reason": "The font's own licence field says it is a Microsoft supplied font, limits other use, and then applies a licence based on the SIL Open Font License, which allows bundling it with software as long as the copyright notice and licence go with it. That text ships word for word. It is not plain OFL, so it is listed here instead of passing as OFL-1.1.",
+    "by": "Claude (Opus), not a lawyer; open legal questions are for a lawyer",
+    "on": "2026-10-30"
+  },
+  {
+    "name": "Python (ms-python.python)",
+    "licence": "MIT AND Apache-2.0 AND PSF-2.0 AND LGPL-2.1-or-later",
+    "reason": "The add-on is MIT. One bundled Python library, docstring_to_markdown, is LGPL 2.1 or later: file-level weak copyleft that travels as unmodified Python source inside the add-on, which CodeWorks installs unchanged from its checked package and doesn't link into CodeWorks. The rest is permissive.",
+    "by": "Claude (Opus), not a lawyer; open legal questions are for a lawyer",
+    "on": "2026-10-30"
+  },
+  {
+    "name": "Python Debugger (ms-python.debugpy)",
+    "licence": "MIT AND EPL-1.0 AND (Apache-2.0 OR BSD-2-Clause)",
+    "reason": "The add-on is MIT. It bundles pydevd under EPL 1.0, weak copyleft that asks changed EPL files to be published. CodeWorks installs the package unchanged and the source is inside the package.",
+    "by": "Claude (Opus), not a lawyer; open legal questions are for a lawyer",
+    "on": "2026-10-30"
+  },
+  {
+    "name": "CodeLLDB (vadimcn.vscode-lldb)",
+    "licence": "MIT AND Apache-2.0 WITH LLVM-exception AND PSF-2.0 AND Apache-2.0 AND MPL-2.0",
+    "reason": "The add-on is MIT. It bundles LLDB and a Python runtime with pip; the only weak copyleft is MPL 2.0 on certifi inside pip, file-level, unmodified. CodeWorks installs the author's package unchanged.",
+    "by": "Claude (Opus), not a lawyer; open legal questions are for a lawyer",
+    "on": "2026-10-30"
+  },
+  {
+    "name": "axe-core",
+    "licence": "MPL-2.0",
+    "reason": "MPL 2.0 is file-level copyleft: it asks that the MPL files' source stays available and that changes to those files are published. CodeWorks uses axe-core unmodified from its published npm package (which is its source) and injects its minified script into the page being checked; it ships its licence and notices. It was already a development part of CodeWorks' own accessibility test; the Accessibility check feature makes it a shipped part.",
+    "by": "Claude (Sonnet), not a lawyer; open legal questions are for a lawyer",
+    "on": "2026-11-09"
+  }
+]

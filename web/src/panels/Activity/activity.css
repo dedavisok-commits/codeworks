@@ -1,0 +1,18 @@
+.feed { flex: 1; overflow: auto; font-size: 13px; position: relative; }
+.frow { border-bottom: 1px solid var(--border); }
+.frow > .line { display: flex; gap: 8px; align-items: center; padding: 3px 10px; cursor: pointer; min-height: 28px; }
+.frow > .line:hover { background: var(--bg-hover); }
+.frow .ic { width: 22px; text-align: center; flex: none; font-family: var(--mono); }
+.frow .ic.ok { color: var(--working); } .frow .ic.warn { color: var(--needs); } .frow .ic.err { color: var(--error); } .frow .ic.info { color: var(--accent); } .frow .ic.muted { color: var(--fg-3); }
+.frow .tm { color: var(--fg-3); font-family: var(--mono); font-size: 11px; flex: none; }
+.frow .sum { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.frow.err .sum { color: var(--error); }
+.frow .dur { color: var(--fg-3); font-size: 11px; flex: none; }
+.frow .detail { padding: 6px 10px 10px 40px; display: grid; gap: 8px; background: var(--bg); }
+.frow .detail h4 { margin: 0 0 2px; font-size: 11px; text-transform: uppercase; letter-spacing: .4px; color: var(--fg-3); }
+.frow pre { margin: 0; padding: 8px; background: var(--bg-3); border: 1px solid var(--border); border-radius: 6px; overflow: auto; max-height: 320px; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.frow pre.err { color: var(--error); }
+.diff { font-family: var(--mono); font-size: 12px; background: var(--bg-3); border: 1px solid var(--border); border-radius: 6px; overflow: auto; max-height: 320px; }
+.diff div { padding: 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.diff .add { background: rgba(34,197,94,.18); color: var(--working); } .diff .del { background: rgba(239,68,68,.18); color: var(--error); }
+.newpill { position: sticky; bottom: 8px; margin: 0 auto; display: block; width: max-content; }

@@ -1,0 +1,9 @@
+<?php
+$id = $_GET['id'];
+$r = mysqli_query($db, "SELECT * FROM users WHERE id=" . $_GET['id']);
+echo $_POST['name'];
+eval($code);
+$x = unserialize($_COOKIE['data']);
+include $_GET['page'];
+$h = md5($password);
+define('DB_PASSWORD', 'hunter2hunter');

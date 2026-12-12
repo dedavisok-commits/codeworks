@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "axe": "4.14.0",
+  "entries": {
+    "window:artifacts": [
+      "aria-required-attr | div[role=separator] \"Drag to size the list\""
+    ],
+    "window:devconsole": [
+      "aria-required-attr | div[role=separator] \"Drag to size the browser\""
+    ]
+  }
+}

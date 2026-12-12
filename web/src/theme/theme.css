@@ -1,0 +1,100 @@
+:root, [data-theme='dark'] {
+  --bg: #0f1115; --bg-2: #161a21; --bg-3: #1d2330; --bg-hover: #252c3b;
+  --fg: #e6e9ef; --fg-2: #a9b1c1; --fg-3: #6f7889;
+  --border: #2a3140; --accent: #60a5fa; --accent-fg: #0b1220;
+  --working: #22c55e; --needs: #facc15; --idle: #8b93a3; --error: #ef4444; --done: #60a5fa;
+  --working-bg: rgba(34,197,94,.14); --needs-bg: rgba(250,204,21,.16); --idle-bg: rgba(139,147,163,.12); --error-bg: rgba(239,68,68,.15); --done-bg: rgba(96,165,250,.12);
+  --mono: "JetBrains Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
+  --radius: 8px; --shadow: 0 8px 30px rgba(0,0,0,.45);
+  color-scheme: dark;
+}
+[data-theme='light'] {
+  --bg: #f6f7f9; --bg-2: #ffffff; --bg-3: #eef1f5; --bg-hover: #e3e8ef;
+  --fg: #151a23; --fg-2: #444d5c; --fg-3: #7a8494;
+  --border: #d6dbe3; --accent: #2563eb; --accent-fg: #ffffff;
+  /* Text in these colours sits on their own pale -bg tints and on every light background (cards, the page, panels, a
+     hovered row): green-800 and yellow-800 keep it at WCAG AA for normal text everywhere (5.1:1 at the lowest, on the
+     tint over a hovered row; 5.8 to 7.1 on plain backgrounds), and white text on them is 6.9 to 7.1. */
+  --working: #166534; --needs: #854d0e; --idle: #6b7280; --error: #dc2626; --done: #2563eb;
+  --working-bg: rgba(22,163,74,.12); --needs-bg: rgba(234,179,8,.18); --idle-bg: rgba(107,114,128,.1); --error-bg: rgba(220,38,38,.1); --done-bg: rgba(37,99,235,.1);
+  --shadow: 0 8px 30px rgba(0,0,0,.15);
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--fg); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; }
+input, textarea, select { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; }
+input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+a { color: var(--accent); }
+code, pre, .mono { font-family: var(--mono); }
+::-webkit-scrollbar { width: 10px; height: 10px; } ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 6px; }
+
+.btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg-3); cursor: pointer; white-space: nowrap; }
+.btn:hover:not(:disabled) { background: var(--bg-hover); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.primary { background: var(--accent); color: var(--accent-fg); border-color: transparent; font-weight: 600; }
+.btn.danger { color: var(--error); }
+.btn.ghost { background: transparent; border-color: transparent; }
+.btn.sm { padding: 3px 8px; font-size: 12px; }
+
+.panel { height: 100%; display: flex; flex-direction: column; background: var(--bg-2); overflow: hidden; }
+.panel-toolbar { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--border); flex-wrap: wrap; min-height: 40px; }
+.panel-body { flex: 1; overflow: auto; padding: 10px; }
+.empty { color: var(--fg-3); text-align: center; padding: 32px 16px; }
+.empty h3 { color: var(--fg-2); margin: 0 0 6px; font-weight: 600; }
+.card { background: var(--bg-3); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; }
+.muted { color: var(--fg-3); }
+.row { display: flex; align-items: center; gap: 8px; }
+.grow { flex: 1; min-width: 0; }
+.ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.badge { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; font-size: 11px; font-weight: 700; background: var(--needs); color: #111; }
+/* The light theme's amber is dark enough (yellow-700) that its badges read better in white (4.9:1; #111 was 3.8). */
+[data-theme='light'] .badge { color: #fff; }
+
+.status { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; font-weight: 600; font-size: 12px; }
+.status::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+.status.working { color: var(--working); background: var(--working-bg); }
+.status.working::before { animation: pulse 1.2s infinite; }
+.status.needs_input { color: var(--needs); background: var(--needs-bg); }
+.status.idle { color: var(--idle); background: var(--idle-bg); }
+.status.done { color: var(--done); background: var(--done-bg); }
+.status.failed { color: var(--error); background: var(--error-bg); }
+@keyframes pulse { 50% { opacity: .35; } }
+
+.modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: grid; place-items: center; z-index: 1000; padding: 16px; }
+.modal { background: var(--bg-2); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); width: min(560px, 100%); max-height: 90vh; overflow: auto; }
+.modal header { padding: 14px 18px; border-bottom: 1px solid var(--border); font-weight: 700; font-size: 16px; display: flex; justify-content: space-between; align-items: center; }
+.modal .body { padding: 16px 18px; display: grid; gap: 14px; }
+.modal footer { padding: 12px 18px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 8px; }
+.field { display: grid; gap: 4px; } .field label { font-weight: 600; font-size: 13px; } .field .hint { font-size: 12px; color: var(--fg-3); }
+.segmented { display: flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; flex-wrap: wrap; }
+.segmented button { flex: 1; padding: 7px 10px; background: var(--bg); border: 0; border-right: 1px solid var(--border); cursor: pointer; }
+.segmented button:last-child { border-right: 0; }
+.segmented button.on { background: var(--accent); color: var(--accent-fg); font-weight: 600; }
+
+.ctx-menu { position: fixed; z-index: 2000; background: var(--bg-2); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); padding: 4px; min-width: 190px; }
+.ctx-menu button { display: flex; justify-content: space-between; gap: 20px; width: 100%; text-align: left; background: none; border: 0; padding: 7px 10px; border-radius: 5px; cursor: pointer; }
+.ctx-menu button:hover { background: var(--bg-hover); }
+.ctx-menu kbd { color: var(--fg-3); font-size: 11px; font-family: var(--mono); }
+.ctx-menu hr { border: 0; border-top: 1px solid var(--border); margin: 4px 0; }
+.toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--bg-3); border: 1px solid var(--border); padding: 8px 14px; border-radius: 8px; box-shadow: var(--shadow); z-index: 3000; }
+
+/* Fluent's pop-ups (tooltips, menus, popovers) under the page zoom (Text size zooms <html>; Login and Welcome zoom it
+   too). Each pop-up sits in a portal box Fluent puts on <body>: position absolute, top 0, left 0, right 0, and 0 px
+   tall. Floating UI measures that box to learn the zoom (its drawn size over its CSS size): sideways it finds it, but
+   from a box 0 px tall it reads "no zoom" up and down, so every pop-up landed (zoom - 1) x its distance from the top
+   too low. A tooltip placed above a button lower on the screen (a floating window's -, + and x) then sat right on the
+   button and took its clicks (reported 2026-11-09). The box gets a plain height to measure (100 px, so rounding to
+   device pixels can't skew the zoom read) and no border: Floating UI adds the box's clientTop, an unzoomed number, to
+   its zoomed screen position, so a border would put every pop-up's overflow checks (hide, flip, shift) off by
+   border x (zoom - 1) and, from 140 % text size, hide tooltips altogether. Fluent copies the provider's theme classes
+   onto every portal box (applyStylesToPortals), its background included, so with a height each box would be a solid
+   band over the top of the page: the box is made transparent here (this selector outranks Fluent's one-class rule) and
+   takes no clicks (pointer-events: none), so nothing at the top of the page changes; the pop-ups in it take clicks
+   again. */
+body > [data-portal-node='true'] { height: 100px; background: transparent; pointer-events: none; }
+body > [data-portal-node='true'] > * { pointer-events: auto; }
+/* A tooltip only explains; it never takes a click or a tap from what is under it (after the rule above, and more
+   specific, so it wins). */
+body > [data-portal-node='true'] .fui-Tooltip__content, body .fui-Tooltip__content { pointer-events: none; }

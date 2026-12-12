@@ -1,0 +1,99 @@
+/* Windows 11 skin for the reused feature panels (they read these CSS variables). */
+body.win {
+  --mono: "Cascadia Code", "Cascadia Mono", Consolas, ui-monospace, monospace;
+  font-family: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --radius: 8px;
+}
+body.win, body.win [data-theme='dark'], :root[data-theme='dark'] body.win {
+  --bg: #1c1c1c; --bg-2: #272727; --bg-3: #2d2d2d; --bg-hover: #383838;
+  --fg: #ffffff; --fg-2: #d0d0d0; --fg-3: #9d9d9d; --border: #3a3a3a; --accent: #4cc2ff; --accent-fg: #000;
+}
+:root[data-theme='light'] body.win {
+  --bg: #f3f3f3; --bg-2: #ffffff; --bg-3: #f9f9f9; --bg-hover: #ececec;
+  --fg: #1a1a1a; --fg-2: #444; --fg-3: #6b6b6b; --border: #e1e1e1; --accent: #005fb8; --accent-fg: #fff;
+}
+body.win .panel { font-size: 15px; }
+body.win .btn { border-radius: 6px; min-height: 32px; padding: 6px 14px; }
+body.win .btn.primary { background: var(--accent); color: var(--accent-fg); }
+body.win .card { border-radius: 8px; }
+body.win input, body.win select, body.win textarea { border-radius: 6px; min-height: 32px; }
+/* The old global yellow banner: the ribbon's title bar shows "needs you" instead. */
+body.win .cw-banner { display: none !important; }
+.win-panel > .panel, .win-panel { height: 100%; }
+/* Tablet: bigger touch targets. */
+@media (pointer: coarse) {
+  body.win button { min-height: 44px; }
+}
+
+/* Installed as an app with the title bar overlay (like Office): our title bar *is* the window title bar. */
+.cw-titlebar { -webkit-app-region: drag; app-region: drag; }
+.cw-titlebar button, .cw-titlebar a { -webkit-app-region: no-drag; app-region: no-drag; }
+@media (display-mode: window-controls-overlay) {
+  .cw-titlebar {
+    padding-left: calc(env(titlebar-area-x, 0px) + 12px) !important;
+    padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 12px) !important;
+    min-height: env(titlebar-area-height, 33px);
+  }
+}
+
+/* A worksheet tab whose session needs the owner flashes amber (no sound, per the spec). */
+@keyframes cw-flash { 0%, 100% { background: #fde68a; } 50% { background: #f59e0b; color: #111; } }
+.cw-flash { animation: cw-flash 1.2s ease-in-out infinite; }
+.cw-flash-soft { animation: cw-flash 2s ease-in-out infinite; }
+/* Worksheet tabs: the text colour never changes, only the background flashes. White text, except bright orange on the
+   tab of the session you are in. Backgrounds: black; black flashing yellow when that session needs you; bright blue for
+   the one you are in; bright blue flashing neon green when that one needs you. The dark outline on the text keeps it
+   readable on yellow and green. */
+body.win .cw-tab { background: #000; color: #fff; text-shadow: 0 0 2px #000, 0 0 1px #000; }
+body.win .cw-tab:hover { background: #000; }
+body.win .cw-tab.cw-tab-on { background: #0a84ff; color: #ff8c00; font-weight: 700; }
+body.win .cw-tab.cw-tab-needs { animation: cw-tab-needs 1.2s ease-in-out infinite; }
+body.win .cw-tab.cw-tab-on.cw-tab-needs { animation-name: cw-tab-on-needs; }
+@keyframes cw-tab-needs { 0%, 100% { background: #000; } 50% { background: #ffd400; } }
+@keyframes cw-tab-on-needs { 0%, 100% { background: #0a84ff; } 50% { background: #39ff14; } }
+/* Accessibility (WCAG 2.2.2): with the system's "reduce motion" the badges stop blinking. The worksheet tabs keep
+   their own colours and change only when this device opts in (Settings › Accessibility, body.cw-rm): then they hold the
+   colour of the peak of each blink and get a bar along the bottom so the cue is not colour alone. */
+@media (prefers-reduced-motion: reduce) {
+  .cw-flash, .cw-flash-soft { animation: none; background: #fde68a; color: #111; }
+  body.win.cw-rm .cw-tab.cw-tab-needs { animation: none; background: #ffd400; box-shadow: inset 0 -4px 0 #000; }
+  body.win.cw-rm .cw-tab.cw-tab-on.cw-tab-needs { animation: none; background: #39ff14; box-shadow: inset 0 -4px 0 #000; }
+}
+/* Settings › Accessibility › Calm, high-contrast tabs (opt-in, this device): steady colours with 4.5:1 or better text, and the
+   needs-you bar along the bottom. Wins over the owner's scheme above only while the choice is on. */
+body.win.cw-calm .cw-tab { animation: none; background: #1f2937; color: #fff; text-shadow: none; }
+body.win.cw-calm .cw-tab:hover { background: #374151; }
+body.win.cw-calm .cw-tab.cw-tab-on { background: #1d4ed8; color: #fff; }
+body.win.cw-calm .cw-tab.cw-tab-needs { animation: none; background: #7c2d12; color: #fff; box-shadow: inset 0 -5px 0 #fde047; }
+body.win.cw-calm .cw-tab.cw-tab-on.cw-tab-needs { animation: none; background: #1d4ed8; color: #fff; box-shadow: inset 0 -5px 0 #fde047; }
+
+/* Settings, wide: cards in columns across the screen, no long scroll. */
+body.win .set-wrap { max-width: none; grid-template-columns: repeat(auto-fill, minmax(560px, 1fr)); align-items: start; padding: 4px; }
+body.win .set-card[data-card="presets"] { display: none; } /* 1.x layout presets don't apply to 2.0 */
+body.win .cw-pagerow:hover, body.win .cw-pagerow:focus { background: var(--colorSubtleBackgroundHover); outline: none; }
+/* Top bar: tokens used on the open worksheet's project. */
+body.win .cw-proj-tokens { display: grid; justify-items: end; line-height: 1.1; padding: 0 6px; border-right: 1px solid var(--colorNeutralStroke2, #444); margin-right: 4px; }
+/* Usage credits warning (a plan limit is maxed and Claude keeps going on paid credits). */
+body.win .cw-credits { font-weight: 700; font-size: 12px; padding: 4px 10px; border-radius: 999px; color: #fff; background: #b91c1c; text-decoration: none; white-space: nowrap; }
+/* The orange peak stays dark enough for white text (3.5:1 or better on every frame). */
+@keyframes cw-flash-red { 0%, 100% { background: #b91c1c; } 50% { background: #ea580c; } }
+body.win .cw-flash-red { animation: cw-flash-red 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { body.win .cw-flash-red { animation: none; } }
+/* Dialogs under the 2.0 page zoom: "vh" ignores CSS zoom, so a 90vh dialog was 108% of the screen at 1.2x and its
+   Create button sat off-screen. Cap by the zoomed height; header and footer stay, only the body scrolls. */
+body.win .modal { max-height: calc(88vh / var(--cw-scale, 1)); display: flex; flex-direction: column; }
+body.win .modal > header, body.win .modal > footer { flex: none; }
+body.win .modal > .body { overflow: auto; min-height: 0; }
+/* A floating window holding a full-screen board or an open dialog must rise above the other floating windows. */
+body.win [data-testid="float-window"]:has(.board-full, .modal-backdrop) { z-index: 950 !important; }
+/* Fluent dialogs under the page zoom ("vh" ignores CSS zoom): never taller than the screen. */
+body.win .fui-DialogSurface { max-height: calc(100dvh / var(--cw-scale, 1)); }
+/* Installed app with the title-bar overlay: the usage meters, tokens chip and credits pill must take clicks/hover. */
+.cw-titlebar [role="button"], .cw-titlebar .cw-proj-tokens, .cw-titlebar [data-testid="usage-meters"] { -webkit-app-region: no-drag; app-region: no-drag; }
+/* A label that changes (a save status) but always takes the width of its longest form (data-widest), so a change
+   never re-wraps a toolbar and moves what is below it. */
+.cw-steady { display: inline-grid; justify-items: center; }
+.cw-steady::after { content: attr(data-widest); height: 0; visibility: hidden; overflow: hidden; white-space: nowrap; }
+/* Help: the heading or glossary term a link went to flashes once. */
+@keyframes cw-help-target { 0% { background: rgba(37, 99, 235, .3); } 100% { background: transparent; } }
+.cw-help-target { animation: cw-help-target 2.2s ease-out; border-radius: 4px; }

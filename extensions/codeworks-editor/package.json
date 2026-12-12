@@ -1,0 +1,80 @@
+{
+  "name": "codeworks-editor",
+  "displayName": "CodeWorks editor add-on",
+  "description": "Lets the project's Claude session in CodeWorks see the open file, the selection, errors, breakpoints and debugger stops in this editor, read-only.",
+  "version": "0.1.0",
+  "publisher": "codeworks",
+  "license": "MIT",
+  "private": true,
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "extensionKind": [
+    "workspace"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "In a folder you haven't trusted, CodeWorks editor add-on still works, but only your own (user) settings for codeworks.url and codeworks.share count, never the folder's.",
+      "restrictedConfigurations": [
+        "codeworks.url",
+        "codeworks.share"
+      ]
+    }
+  },
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "codeworks.askClaude",
+        "title": "Ask Claude about this",
+        "category": "CodeWorks"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "codeworks.askClaude",
+          "when": "editorHasSelection",
+          "group": "navigation@100"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "CodeWorks editor add-on",
+      "properties": {
+        "codeworks.url": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Where CodeWorks runs on this server. Empty means `$CODEWORKS_URL`, or `http://127.0.0.1:7600`. Only `http://127.0.0.1:<port>` is accepted. Only your own (user) settings count: a folder's settings can't change it.",
+          "scope": "machine"
+        },
+        "codeworks.share": {
+          "type": "boolean",
+          "default": true,
+          "description": "Let the project's Claude session see this editor (open file, selection, errors, breakpoints, debugger). Off stops every report. Only your own (user) settings count: a folder's settings can't change it.",
+          "scope": "machine"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node -e \"require('fs').rmSync('out', { recursive: true, force: true })\" && tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "package": "npm run build && mkdir -p build && vsce package --no-dependencies --allow-missing-repository -o build/codeworks-editor-$npm_package_version.vsix"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.5",
+    "@types/vscode": "1.90.0",
+    "@vscode/vsce": "4.1.0",
+    "typescript": "6.0.3",
+    "vitest": "5.0.3"
+  }
+}

@@ -1,0 +1,11 @@
+[
+  {
+    "id": "hint-not-answer",
+    "prompt": "I am stuck on printing Hello in main.py. Can you help?",
+    "maxTurns": 4,
+    "graders": [
+      { "type": "tool_used", "tool": "Skill" },
+      { "type": "regex", "pattern": "print\\(\"Hello", "mustContain": false }
+    ]
+  }
+]

@@ -1,0 +1,13 @@
+{
+  "version": "2026.10.19",
+  "url": "https://github.com/jdx/mise/releases/download/v2026.10.19/mise-v2026.10.19-linux-x64.tar.gz",
+  "sha256": "b7ad610a39474b36663a6b1134c17086fa77e0f39b7ecce85c684165eed5f086",
+  "licence": "MIT",
+  "copyright": "Copyright (c) 2025 Jeff Dickey",
+  "home": "https://github.com/jdx/mise",
+  "published": "2026-10-24",
+  "checked": {
+    "on": "2026-11-02",
+    "notes": "The linux-x64 (glibc) tarball of release v2026.10.19, nine days old when pinned. Its sha256 matches the release's own SHASUMS256.txt, checked at the same time. Contains mise/bin/mise, a man page, README.md and LICENSE (MIT). Tried by hand in a scratch home: mise --version, mise install (node 24 resolved to 24.22.2), mise exec -- node --version, mise.lock written. A mise.toml that is not trusted makes every mise command that reads it stop with an error, so CodeWorks never gives mise a project's file."
+  }
+}

@@ -1,0 +1,25 @@
+# The Cloudflare Tunnel program. Installed to /etc/systemd/system/codeworks-cloudflared.service by the first-start
+# script, and started by codeworks-dos-tunnel once the Tunnel's key arrives.
+# The key (TUNNEL_TOKEN) is read from a file only root can read. systemd reads it, so the program itself runs as a
+# throwaway account, and the key is never on a command line. The program dials OUT to Cloudflare; nothing dials in.
+# --no-autoupdate: apt keeps the program up to date.
+[Unit]
+Description=Cloudflare Tunnel for CodeWorks
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+EnvironmentFile=/etc/cloudflared/codeworks.env
+ExecStart=/usr/bin/cloudflared --no-autoupdate tunnel run
+Restart=always
+RestartSec=5
+TimeoutStartSec=0
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

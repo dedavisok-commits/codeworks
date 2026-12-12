@@ -1,0 +1,5 @@
+{
+  "name": "cw",
+  "version": "0.1.0",
+  "description": "CodeWorks skills: six slash commands that match its windows (ready-for-review, park, verify-in-preview, explain-this-change, plan-from-requirements, fault-first-tests). Plain text files; they run only when typed."
+}

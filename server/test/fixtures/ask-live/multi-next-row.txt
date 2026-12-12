@@ -1,0 +1,56 @@
+
+ ▐▛███▛█▄╱✦  Claude Code v2.1.311
+▝▜██████▘    Haiku 5.5 · Claude Pro
+ ▝▝   ▝▝     /srv/www/test 
+
+
+❯ Testing a UI. Do nothing else: call the AskUserQuestion tool exactly once with exactly this input JSON, then after the answers come back reply with just the word
+  done. Input: {"questions": [{"question": "Which layout?", "header": "Layout", "multiSelect": false, "options": [{"label": "Left", "description": "Sidebar left",
+  "preview": "+------+-------+\n| side | main  |\n+------+-------+"}, {"label": "Right", "description": "Sidebar right", "preview": "+-------+------+\n| main  |
+  side |\n+-------+------+"}, {"label": "Top", "description": "Bar on top", "preview": "+--------------+\n|     bar      |\n+--------------+\n|     main
+  |\n+--------------+"}]}]}
+
+● User answered Claude's questions:
+  ⎿  · Which layout? → Right
+
+● done
+
+✻ Brewed for 7s · done 4:41 PM
+
+❯ Quote verbatim, in a code block, the full tool result text that the AskUserQuestion call returned to you (every character, including any notes or annotations).
+  Nothing else.
+
+● The user answered: "Which layout?"="Right" selected preview:
+  +-------+------+
+  | main  | side |
+  +-------+------+ notes: make the bar blue please. Read the answers carefully — they may request clarification, changes, or that you not proceed — and follow what
+  they actually say.
+
+✻ Worked for 3s · done 4:41 PM
+
+❯ Same test, a new call: call the AskUserQuestion tool exactly once with exactly this input JSON, then after the answers come back reply with just the word done.
+  Input: {"questions": [{"question": "Which layout?", "header": "Layout", "multiSelect": false, "options": [{"label": "Left", "description": "Sidebar left",
+  "preview": "+------+-------+\n| side | main  |\n+------+-------+"}, {"label": "Right", "description": "Sidebar right", "preview": "+-------+------+\n| main  |
+  side |\n+-------+------+"}, {"label": "Top", "description": "Bar on top", "preview": "+--------------+\n|     bar      |\n+--------------+\n|     main
+  |\n+--------------+"}]}, {"question": "Which color do you prefer?", "header": "Color", "multiSelect": false, "options": [{"label": "Red", "description": "Warm"},
+  {"label": "Green", "description": "Fresh"}, {"label": "Blue", "description": "Calm"}]}, {"question": "Which sides do you want?", "header": "Sides", "multiSelect":
+  true, "options": [{"label": "Fries", "description": "Crispy"}, {"label": "Salad", "description": "Green"}, {"label": "Soup", "description": "Hot"}]},
+  {"question": "Which theme?", "header": "Theme", "multiSelect": false, "options": [{"label": "Dark", "description": "Dark theme", "preview":
+  "[#######]\n[#######]"}, {"label": "Light", "description": "Light theme", "preview": "[       ]\n[       ]"}]}]}
+─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+←  ☒ Layout  ☒ Color  ☒ Sides  ☐ Theme  ✔ Submit  →
+
+Which sides do you want?
+
+  1. [✔] Fries
+         Crispy
+  2. [ ] Salad
+         Green
+  3. [ ] Soup
+         Hot
+  4. [ ] Type something
+❯    Next
+─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  5. Chat about this
+
+Enter to select · Tab/Arrow keys to navigate · ctrl+g to edit in Vim · Esc to cancel

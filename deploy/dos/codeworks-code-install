@@ -1,0 +1,405 @@
+#!/usr/bin/env bash
+# codeworks-code-install --user <name> [--pins <file>] [--php-xdebug] [--update] [--check]
+# Installs code-server (the editor behind CodeWorks' Code window) as a system service, as root. Safe to run again: each
+# run brings the server to the pinned release and leaves things that are already right alone.
+#
+# code-server is free open-source software by Coder (MIT licence, Copyright (c) 2019 Coder Technologies Inc.), installed
+# at no charge under its own licence. It is not a Microsoft product.
+#
+# What it does, in order:
+#  1. reads the pinned release (version, address, sha256) and the list of add-ons from the pins file (with node, or
+#     python3 when node is missing);
+#  2. if the installed code-server already is the pinned version, skips to 4;
+#  3. downloads the package into a new folder under /var/tmp, checks its sha256, installs it with apt (which brings its
+#     dependencies), and removes the folder;
+#  4. writes /etc/codeworks-code/config.yaml and the service file /etc/systemd/system/codeworks-code.service, writes the
+#     user's default editor settings if there are none yet, then enables and starts the service (restarts it when the
+#     package, the config or the service file changed);
+#  5. for each add-on marked "preinstall" in the pins file (in list order), as the user: downloads it, checks its sha256 and
+#     installs it into the user's own extensions folder, unless that version is already there. An entry that is a slot for
+#     an add-on CodeWorks builds itself (the CodeWorks editor extension) installs from the built copy in the CodeWorks
+#     package beside this tool, or in /opt/codeworks; with neither there (the first start, before the package has come) it
+#     is skipped, and codeworks-dos-install runs this tool again once the package is in. Microsoft-only add-ons are skipped;
+#     Ubuntu's own clangd (the C/C++ language server the clangd add-on uses) is installed too, so that add-on never offers
+#     to download one; with --php-xdebug (a server whose PHP is only for development), PHP's Xdebug as well, started
+#     only when a debug session asks for it, for the PHP Debug add-on;
+#  6. waits up to 20 seconds for its /healthz and prints "code-server <version> is running on ...".
+# It has no port: it listens on a Unix socket only the user can reach (no password of its own, so CodeWorks' sign-in is
+# the door), and never opens a firewall port. The editor has no gallery (the store inside it is off):
+# only the add-ons in the pins file, each with a checked sha256, are ever installed.
+#
+# --update is how codeworks-dos-install runs it on a server that has code-server: everything above, but the service keeps the
+# state its owner left it in (one they stopped or disabled stays that way; one that crashed is started again).
+# --check prints what a run would do and changes nothing (it needs no root and writes nothing).
+set -euo pipefail
+
+CONFIG_DIR=/etc/codeworks-code
+CONFIG_FILE=$CONFIG_DIR/config.yaml
+UNIT_NAME=codeworks-code
+UNIT_FILE=/etc/systemd/system/$UNIT_NAME.service
+CS_BIN=/usr/bin/code-server
+SHARED_PINS=/usr/local/share/codeworks/code-server-pins.json
+RUN_DIR=/run/codeworks-code
+SOCKET=$RUN_DIR/code.sock
+WORK=""
+
+say() { printf '%s\n' "$*"; }
+die() { printf 'codeworks-code-install: %s\n' "$*" >&2; exit 1; }
+cleanup() { [ -z "$WORK" ] || rm -rf "$WORK"; }
+trap cleanup EXIT
+
+USER_NAME=""
+PINS=""
+CHECK=0
+PHP_XDEBUG=0
+UPDATE=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --user) [ $# -ge 2 ] || die "--user needs a user name."; USER_NAME="$2"; shift 2 ;;
+    --pins) [ $# -ge 2 ] || die "--pins needs a file name."; PINS="$2"; shift 2 ;;
+    --check) CHECK=1; shift ;;
+    --php-xdebug) PHP_XDEBUG=1; shift ;;
+    --update) UPDATE=1; shift ;;
+    -h|--help) say "usage: codeworks-code-install --user <name> [--pins <file>] [--php-xdebug] [--update] [--check]"; exit 0 ;;
+    *) die "I don't know '$1'. usage: codeworks-code-install --user <name> [--pins <file>] [--php-xdebug] [--update] [--check]" ;;
+  esac
+done
+
+# ---- the arguments, checked ----
+[ -n "$USER_NAME" ] || die "--user is required: the name of the user the editor runs as (not root)."
+[[ "$USER_NAME" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || die "'$USER_NAME' is not a user name I can use (lowercase letters, digits, - and _ only)."
+[ "$USER_NAME" != root ] || die "the editor must not run as root: give --user the name of an ordinary user."
+
+PASSWD_LINE="$(getent passwd "$USER_NAME" || true)"
+[ -n "$PASSWD_LINE" ] || die "there is no user called '$USER_NAME' on this server. Make the user first."
+USER_ID="$(printf '%s' "$PASSWD_LINE" | cut -d: -f3)"
+HOME_DIR="$(printf '%s' "$PASSWD_LINE" | cut -d: -f6)"
+[ "$USER_ID" != 0 ] || die "the user '$USER_NAME' is root: give --user an ordinary user."
+[[ "$HOME_DIR" =~ ^/[A-Za-z0-9._/-]+$ ]] || die "the home folder of '$USER_NAME' ('$HOME_DIR') has characters I will not put in a config file."
+[ -d "$HOME_DIR" ] || die "the home folder of '$USER_NAME' ($HOME_DIR) does not exist."
+GROUP_NAME="$(id -gn "$USER_NAME")"
+DATA_DIR="$HOME_DIR/.local/share/code-server"
+EXT_DIR="$DATA_DIR/extensions"
+SETTINGS_FILE="$DATA_DIR/User/settings.json"
+
+SELF_DIR="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+if [ -z "$PINS" ]; then
+  # In the package the pinned list is deploy/install/pins/code-server.json (this tool is in deploy/dos/); a copy of this
+  # tool placed in /usr/local/sbin has no list beside it and reads the shared one.
+  if [ -f "$SELF_DIR/../install/pins/code-server.json" ]; then PINS="$SELF_DIR/../install/pins/code-server.json"
+  elif [ -f "$SELF_DIR/code-server-pins.json" ]; then PINS="$SELF_DIR/code-server-pins.json"
+  else PINS="$SHARED_PINS"; fi
+fi
+[ -f "$PINS" ] || die "the pins file $PINS does not exist. It lists the code-server release to install."
+
+[ "$CHECK" = 1 ] || [ "$(id -u)" = 0 ] || die "run this as root (or add --check to only see what it would do)."
+
+# ---- 1. the pins file ----
+read -r -d '' PARSE_NODE <<'JS' || true
+const fs = require('fs');
+const bad = (m) => { console.error(m); process.exit(2); };
+let d;
+try { d = JSON.parse(fs.readFileSync(process.argv[1], 'utf8')); } catch (e) { bad('cannot read it as JSON: ' + e.message); }
+const cs = d && d.codeServer;
+if (!cs || !cs.deb) bad('it has no "codeServer" release');
+const row = (kind, fields) => {
+  const out = fields.map((x) => (x == null || x === '' ? '-' : String(x)));
+  if (out.some((x) => /[\t\r\n]/.test(x))) bad('a value has a tab or line break in it');
+  console.log([kind].concat(out).join('\t'));
+};
+row('CS', [cs.version, cs.deb.url, cs.deb.sha256]);
+for (const e of Array.isArray(d.extensions) ? d.extensions : []) {
+  row('EX', [e.id, e.version, e.url, e.sha256, e.slot, e.preinstall === true ? 'yes' : 'no']);
+}
+JS
+read -r -d '' PARSE_PY <<'PY' || true
+import json, sys
+def bad(m):
+    sys.stderr.write(m + "\n"); sys.exit(2)
+try:
+    with open(sys.argv[1], encoding="utf-8") as f:
+        d = json.load(f)
+except Exception as e:
+    bad("cannot read it as JSON: %s" % e)
+cs = d.get("codeServer") if isinstance(d, dict) else None
+if not isinstance(cs, dict) or not isinstance(cs.get("deb"), dict):
+    bad('it has no "codeServer" release')
+def row(kind, fields):
+    out = ["-" if x is None or x == "" else str(x) for x in fields]
+    if any(c in x for x in out for c in "\t\r\n"):
+        bad("a value has a tab or line break in it")
+    print("\t".join([kind] + out))
+row("CS", [cs.get("version"), cs["deb"].get("url"), cs["deb"].get("sha256")])
+exts = d.get("extensions")
+for e in exts if isinstance(exts, list) else []:
+    row("EX", [e.get("id"), e.get("version"), e.get("url"), e.get("sha256"), e.get("slot"), "yes" if e.get("preinstall") is True else "no"])
+PY
+
+if command -v node >/dev/null 2>&1; then
+  PARSED="$(node -e "$PARSE_NODE" "$PINS")" || die "I could not read the pins file $PINS (see the line above)."
+elif command -v python3 >/dev/null 2>&1; then
+  PARSED="$(python3 -I -c "$PARSE_PY" "$PINS")" || die "I could not read the pins file $PINS (see the line above)."
+else
+  die "I need node or python3 to read the pins file, and this server has neither."
+fi
+
+# The built copy of an add-on CodeWorks builds itself, for a slot entry ($1 its id, $2 its version): in the package this
+# tool came from, else in the installed package. Prints the path, or nothing.
+package_vsix() {
+  local name="${1#*.}" root
+  for root in "$SELF_DIR/../.." /opt/codeworks; do
+    if [ -f "$root/extensions/$name/build/$name-$2.vsix" ]; then printf '%s\n' "$root/extensions/$name/build/$name-$2.vsix"; return 0; fi
+  done
+}
+
+URL_RE='^https://[A-Za-z0-9._~:/?@&=%+,-]+$'
+SHA_RE='^[0-9a-f]{64}$'
+VER_RE='^[0-9A-Za-z][0-9A-Za-z._+-]*$'
+ID_RE='^[A-Za-z0-9][A-Za-z0-9-]*\.[A-Za-z0-9][A-Za-z0-9._-]*$'
+# Add-ons that are Microsoft's own (they would need Microsoft's Marketplace and its terms): never installed, whatever the list says.
+MS_ONLY_RE='^(ms-python\.vscode-pylance|ms-vscode\.cpptools.*|ms-dotnettools\..*|ms-vscode-remote\..*|ms-vscode\.remote.*|ms-vsliveshare\..*|github\.copilot.*)$'
+
+CS_VERSION="" CS_URL="" CS_SHA=""
+EX_ID=() EX_VERSION=() EX_URL=() EX_SHA=() EX_NOTE=()
+while IFS=$'\t' read -r kind a b c d e f; do
+  case "$kind" in
+    CS)
+      CS_VERSION="$a" CS_URL="$b" CS_SHA="$c" ;;
+    EX)
+      if [ "$e" != - ] && [ "$c" = - ]; then
+        VSIX=""
+        if [ "$f" = yes ] && [[ "$a" =~ $ID_RE ]] && [[ "$b" =~ $VER_RE ]]; then VSIX="$(package_vsix "$a" "$b")"; fi
+        if [ -n "$VSIX" ]; then
+          EX_ID+=("$a") EX_VERSION+=("$b") EX_URL+=("$VSIX") EX_SHA+=(-) EX_NOTE+=("package")
+        else
+          EX_ID+=("$a") EX_VERSION+=("$b") EX_URL+=("$c") EX_SHA+=("$d") EX_NOTE+=("skip: a slot for an add-on CodeWorks builds itself (its built copy comes with the CodeWorks package, which isn't here)")
+        fi
+      elif [ "$f" != yes ]; then
+        EX_ID+=("$a") EX_VERSION+=("$b") EX_URL+=("$c") EX_SHA+=("$d") EX_NOTE+=("skip: listed for the user to install, not installed for them")
+      elif [[ "${a,,}" =~ $MS_ONLY_RE ]]; then
+        EX_ID+=("$a") EX_VERSION+=("$b") EX_URL+=("$c") EX_SHA+=("$d") EX_NOTE+=("skip: a Microsoft-only add-on, never installed")
+      else
+        [[ "$a" =~ $ID_RE ]] || die "the pins file has an add-on id I cannot use: '$a'."
+        [[ "$b" =~ $VER_RE ]] || die "the pins file has a bad version for $a: '$b'."
+        [[ "$c" =~ $URL_RE ]] || die "the pins file has no usable https address for $a."
+        [[ "$d" =~ $SHA_RE ]] || die "the pins file has no usable sha256 for $a (64 lowercase hex characters)."
+        EX_ID+=("$a") EX_VERSION+=("$b") EX_URL+=("$c") EX_SHA+=("$d") EX_NOTE+=("install")
+      fi ;;
+  esac
+done <<<"$PARSED"
+[[ "$CS_VERSION" =~ $VER_RE ]] || die "the pins file has no usable code-server version."
+[[ "$CS_URL" =~ $URL_RE ]] || die "the pins file has no usable https address for the code-server package."
+[[ "$CS_SHA" =~ $SHA_RE ]] || die "the pins file has no usable sha256 for the code-server package (64 lowercase hex characters)."
+
+# ---- --check: say what a run would do, change nothing ----
+if [ "$CHECK" = 1 ]; then
+  say "codeworks-code-install --check: nothing is changed."
+  say "code-server $CS_VERSION"
+  say "  package: $CS_URL"
+  say "  sha256:  $CS_SHA"
+  say "user: $USER_NAME (home $HOME_DIR)"
+  say "listens on: the socket $SOCKET (no port)"
+  say "config: $CONFIG_FILE"
+  say "service: $UNIT_FILE"
+  say "editor data: $DATA_DIR"
+  say "clangd from Ubuntu: yes"
+  if [ "$PHP_XDEBUG" = 1 ]; then say "PHP Xdebug: yes (debug mode, started by a debug session)"; else say "PHP Xdebug: no"; fi
+  say "add-ons (${#EX_ID[@]} in the pins file):"
+  for i in "${!EX_ID[@]}"; do
+    if [ "${EX_NOTE[$i]}" = install ]; then
+      say "  install ${EX_ID[$i]} ${EX_VERSION[$i]}"
+    elif [ "${EX_NOTE[$i]}" = package ]; then
+      say "  install ${EX_ID[$i]} ${EX_VERSION[$i]} (from the CodeWorks package)"
+    else
+      say "  ${EX_ID[$i]}: ${EX_NOTE[$i]}"
+    fi
+  done
+  exit 0
+fi
+
+# ---- running things as the user, with the folders and settings the service itself gets ----
+as_user() {
+  runuser -u "$USER_NAME" -- env -i HOME="$HOME_DIR" USER="$USER_NAME" LOGNAME="$USER_NAME" \
+    PATH=/usr/local/bin:/usr/bin:/bin 'EXTENSIONS_GALLERY={}' "$@"
+}
+# --config keeps the command from making a default config (with a password in it) in the user's own home folder.
+cs_as_user() { as_user "$CS_BIN" --config "$CONFIG_FILE" --extensions-dir "$EXT_DIR" --user-data-dir "$DATA_DIR" "$@"; }
+
+WORK="$(mktemp -d /var/tmp/codeworks-code.XXXXXX)"
+# Root's own folder, readable by everyone: apt and the user can read what is downloaded, nobody but root can change it.
+chmod 0755 "$WORK"
+
+# Downloads $1 to $2 and checks its sha256 $3; $4 says what it is, for the messages.
+fetch() {
+  curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 --retry-delay 3 --connect-timeout 20 --max-time 900 -o "$2" "$1" \
+    || die "I could not download $4 from $1. Check this server's internet connection and run the installer again."
+  printf '%s  %s\n' "$3" "$2" | sha256sum -c --status - \
+    || die "$4 does not match its pinned sha256, so I did not install it. The download may be damaged or have been changed; nothing was installed from it."
+  chmod 0644 "$2"
+}
+
+# Puts the text in $1 at $2 (mode 0644, owned by root) when it differs from what is there; sets CHANGED=1 when it did.
+CHANGED=0
+put_file() {
+  local text="$1" dest="$2"
+  printf '%s\n' "$text" > "$WORK/put.tmp"
+  if [ -f "$dest" ] && cmp -s "$WORK/put.tmp" "$dest"; then return 0; fi
+  install -m 0644 -o root -g root "$WORK/put.tmp" "$dest"
+  CHANGED=1
+}
+
+# ---- 2 and 3. the package ----
+# --config /dev/null: this runs before the real config is written.
+installed_version() { [ -x "$CS_BIN" ] && as_user "$CS_BIN" --config /dev/null --version 2>/dev/null | head -n 1 | cut -d' ' -f1 || true; }
+if [ "$(installed_version)" = "$CS_VERSION" ]; then
+  say "code-server $CS_VERSION is already installed."
+else
+  say "Downloading code-server $CS_VERSION ..."
+  fetch "$CS_URL" "$WORK/code-server.deb" "$CS_SHA" "the code-server package"
+  say "Installing code-server $CS_VERSION ..."
+  DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=900 -o Dpkg::Options::=--force-confold install -y --allow-downgrades "$WORK/code-server.deb" \
+    || die "apt could not install the code-server package. Its own messages are above."
+  [ "$(installed_version)" = "$CS_VERSION" ] || die "the package installed, but $CS_BIN does not report version $CS_VERSION."
+  CHANGED=1
+fi
+
+# Ubuntu's clangd for the clangd add-on (it would otherwise offer to download one with no checksum), and python3-venv, which
+# the Python add-on's "create environment" needs.
+for pkg in clangd python3-venv; do
+  if ! dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null | grep -q 'ok installed'; then
+    say "Installing $pkg from Ubuntu ..."
+    DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=900 install -y "$pkg" || die "apt could not install $pkg. Its own messages are above."
+  fi
+done
+# PHP's Xdebug for the PHP Debug add-on, only when asked (it loads into every PHP request of the server): debug mode only,
+# started only by a trigger holding this server's own random value, so ordinary pages run as before and a visitor to a
+# site on the server can't start a debug session. The value goes in the editor's default launch settings below. The
+# PHP command line and mbstring are what the Phpactor add-on needs.
+TRIGGER=""
+if [ "$PHP_XDEBUG" = 1 ]; then
+  command -v php >/dev/null 2>&1 || die "--php-xdebug needs PHP on this server, and there is none."
+  say "Installing PHP's Xdebug ..."
+  DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=900 install -y php-xdebug php-cli php-mbstring || die "apt could not install php-xdebug. Its own messages are above."
+  TRIGGER="$(sed -n 's/^xdebug\.trigger_value=//p' /etc/php/*/mods-available/codeworks-xdebug.ini 2>/dev/null | head -n 1 || true)"
+  [[ "$TRIGGER" =~ ^[0-9a-f]{32}$ ]] || TRIGGER="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+  for d in /etc/php/*/mods-available; do
+    [ -d "$d" ] || continue
+    printf '%s\n' 'xdebug.mode=debug' 'xdebug.start_with_request=trigger' "xdebug.trigger_value=$TRIGGER" 'xdebug.client_host=127.0.0.1' 'xdebug.client_port=9003' > "$d/codeworks-xdebug.ini"
+    v="$(basename "$(dirname "$d")")"
+    phpenmod -v "$v" codeworks-xdebug 2>/dev/null || true
+  done
+  if systemctl is-active --quiet apache2; then systemctl reload apache2 || true; fi
+  for u in $(systemctl list-units --type=service --state=active --no-legend 'php*-fpm.service' 2>/dev/null | awk '{print $1}'); do
+    systemctl reload "$u" || true
+  done
+fi
+
+# ---- 4. the config, the service and the default settings ----
+install -d -m 0755 -o root -g root "$CONFIG_DIR"
+put_file "socket: $SOCKET
+socket-mode: \"600\"
+auth: none
+cert: false
+disable-telemetry: true
+disable-update-check: true
+disable-proxy: true
+disable-getting-started-override: true
+reconnection-grace-time: 60
+app-name: CodeWorks Code
+user-data-dir: $DATA_DIR
+extensions-dir: $EXT_DIR" "$CONFIG_FILE"
+
+put_file "[Unit]
+Description=code-server for CodeWorks' Code window (private socket, no port)
+After=network.target
+
+[Service]
+Type=exec
+User=$USER_NAME
+Group=$GROUP_NAME
+Environment=EXTENSIONS_GALLERY={}
+RuntimeDirectory=codeworks-code
+RuntimeDirectoryMode=0700
+ExecStart=$CS_BIN --config $CONFIG_FILE
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target" "$UNIT_FILE"
+
+# The user's own folders (made as the user, so they are theirs), and the default settings only when there are none yet.
+as_user mkdir -p "$EXT_DIR" "$DATA_DIR/User"
+if [ ! -e "$SETTINGS_FILE" ]; then
+  LAUNCH=""
+  if [ -n "$TRIGGER" ]; then
+    LAUNCH='  "launch": {
+    "configurations": [
+      { "name": "Listen for Xdebug", "type": "php", "request": "launch", "port": 9003 },
+      { "name": "Run this PHP file", "type": "php", "request": "launch", "program": "${file}", "port": 9003, "env": { "XDEBUG_TRIGGER": "'"$TRIGGER"'" } }
+    ]
+  },
+'
+  fi
+  printf '{\n%s%s\n' "$LAUNCH" '  "chat.disableAIFeatures": true,
+  "telemetry.telemetryLevel": "off",
+  "extensions.autoCheckUpdates": false,
+  "extensions.autoUpdate": false,
+  "update.mode": "none",
+  "workbench.startupEditor": "none",
+  "python.languageServer": "None",
+  "clangd.checkUpdates": false
+}' > "$WORK/settings.json"
+  # Written as the user: this folder is the user's, and root never writes through whatever is in it.
+  as_user sh -c 'umask 022; [ -e "$1" ] || cat > "$1"' sh "$SETTINGS_FILE" < "$WORK/settings.json"
+elif [ -n "$TRIGGER" ]; then
+  say "Editor settings already exist, so they were left alone. PHP's Xdebug trigger value is $TRIGGER: use it as XDEBUG_TRIGGER in your launch settings."
+fi
+
+WAS_ACTIVE=0
+if systemctl is-active --quiet "$UNIT_NAME"; then WAS_ACTIVE=1; fi
+systemctl daemon-reload
+if [ "$UPDATE" = 0 ]; then
+  systemctl enable --now "$UNIT_NAME" || die "the service $UNIT_NAME did not start. See: journalctl -u $UNIT_NAME"
+elif systemctl is-failed --quiet "$UNIT_NAME"; then
+  systemctl restart "$UNIT_NAME" || die "the service $UNIT_NAME did not start. See: journalctl -u $UNIT_NAME"
+  WAS_ACTIVE=1
+fi
+if [ "$CHANGED" = 1 ] && [ "$WAS_ACTIVE" = 1 ]; then
+  systemctl restart "$UNIT_NAME" || die "the service $UNIT_NAME did not restart. See: journalctl -u $UNIT_NAME"
+fi
+
+# ---- 5. the add-ons ----
+HAVE="$(cs_as_user --list-extensions --show-versions 2>/dev/null || true)"
+for i in "${!EX_ID[@]}"; do
+  id="${EX_ID[$i]}"
+  if [ "${EX_NOTE[$i]}" != install ] && [ "${EX_NOTE[$i]}" != package ]; then
+    say "Add-on $id: ${EX_NOTE[$i]}"
+    continue
+  fi
+  if printf '%s\n' "$HAVE" | grep -qixF "$id@${EX_VERSION[$i]}"; then
+    say "Add-on $id ${EX_VERSION[$i]} is already installed."
+    continue
+  fi
+  say "Installing add-on $id ${EX_VERSION[$i]} ..."
+  if [ "${EX_NOTE[$i]}" = package ]; then
+    install -m 0644 -o root -g root "${EX_URL[$i]}" "$WORK/addon-$i.vsix"
+  else
+    fetch "${EX_URL[$i]}" "$WORK/addon-$i.vsix" "${EX_SHA[$i]}" "the add-on $id"
+  fi
+  cs_as_user --install-extension "$WORK/addon-$i.vsix" --force \
+    || die "code-server could not install the add-on $id. Its own messages are above. Nothing else was changed."
+done
+
+# ---- 6. is it answering? ----
+if [ "$UPDATE" = 1 ] && [ "$WAS_ACTIVE" = 0 ]; then
+  say "code-server is up to date; its service stays stopped, as it was."
+  exit 0
+fi
+for _ in $(seq 1 20); do
+  if curl -fsS -m 2 --unix-socket "$SOCKET" http://localhost/healthz >/dev/null 2>&1; then
+    say "code-server $(installed_version) is running on $SOCKET"
+    exit 0
+  fi
+  sleep 1
+done
+die "code-server did not answer on $SOCKET within 20 seconds. See: journalctl -u $UNIT_NAME"

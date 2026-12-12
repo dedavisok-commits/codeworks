@@ -1,0 +1,51 @@
+#!/usr/bin/env node
+/* global process */
+// A stand-in for the `claude` program, for e2e/terminal-ctrlv.spec.ts's sign-in helper test: a test copy of CodeWorks
+// started with this folder first on its PATH runs this instead of Claude Code. It never signs in anywhere.
+// - `claude auth status --json`: signed out, as Claude Code answers then (exit 1).
+// - `claude --version`: a version line.
+// - anything else (a session start): Claude Code's login screen, the sign-in address broken over lines at the pane's
+//   width with a space of padding before each piece, as Ink draws it, then "Paste code here if prompted >" with
+//   bracketed paste on. A paste shows as stars; Enter shows "STAND-IN GOT <the code as hex>" and "Login successful".
+const args = process.argv.slice(2);
+if (args[0] === 'auth') { process.stdout.write('{"loggedIn":false,"authMethod":"none"}\n'); process.exit(1); }
+if (args.includes('--version')) { process.stdout.write('2.1.321 (Claude Code)\n'); process.exit(0); }
+const ADDRESS = 'https://claude.com/cai/oauth/authorize?code=true&client_id=00000000-0000-4000-8000-000000000000&response_type=code&redirect_uri=https%3A%2F%2Fplatform.claude.com%2Foauth%2Fcode%2Fcallback&scope=user%3Aprofile+user%3Ainference&code_challenge=STANDINstandin0123456789-_STANDINstandin012&code_challenge_method=S256&state=standin-state-0123456789abcdefghijklmnopqrstuv';
+const out = process.stdout;
+const width = Math.max(20, (out.columns || 80) - 2);
+const pieces = [];
+for (let i = 0; i < ADDRESS.length; i += width) pieces.push(' ' + ADDRESS.slice(i, i + width));
+const screen = [
+  '\x1b[H\x1b[2J',
+  ' Select login method: Claude account with subscription',
+  '',
+  " Browser didn't open? Use the url below to sign in (c to copy)",
+  '',
+  ...pieces,
+  '',
+].join('\r\n');
+out.write('\x1b[?2004h' + screen + '\r\n Paste code here if prompted > ');
+let code = '';
+let inPaste = false;
+process.stdin.setRawMode(true);
+process.stdin.setEncoding('utf8');
+const onData = (d) => {
+  let rest = d;
+  while (rest.length) {
+    if (rest.startsWith('\x1b[200~')) { inPaste = true; rest = rest.slice(6); continue; }
+    if (rest.startsWith('\x1b[201~')) { inPaste = false; rest = rest.slice(6); continue; }
+    const ch = rest[0];
+    rest = rest.slice(1);
+    if (ch === '\r' && !inPaste) {
+      out.write('\x1b[?2004l\r\n STAND-IN GOT ' + Buffer.from(code).toString('hex') + '\r\n Login successful. Press Enter to continue...\r\n');
+      process.stdin.off('data', onData);
+      process.stdin.on('data', () => process.exit(0));
+      return;
+    }
+    if (ch === '\x03') process.exit(130);
+    if (ch === '\x7f') { if (code) { code = code.slice(0, -1); out.write('\b \b'); } continue; }
+    code += ch;
+    out.write('*');
+  }
+};
+process.stdin.on('data', onData);
